@@ -1278,4 +1278,5 @@ def pricing_config() -> dict:
     starforce = 확률·비용 분모·이벤트·파괴 방지·복구, base_price = 노작 시세 기본값 표, materials = 연마석·소울 에테르 기본 시세(억)."""
     raw = STARFORCE_COST.raw
     return {"starforce": {key: raw[key] for key in ("event", "odds", "cost_denominator", "prevention", "restore")},
-            "base_price": raw["base_price"], "materials": {**SPEC_UP.seed_ring.materials.raw, **SPEC_UP.soul.materials.raw}}
+            "base_price": raw["base_price"], "materials": {**SPEC_UP.seed_ring.materials.raw, **SPEC_UP.soul.materials.raw},
+            "as_of": raw["base_price"].get("as_of")}
