@@ -18,12 +18,12 @@ from starlette.requests import ClientDisconnect
 from app.analyzer import build_report, unsupported_registry
 from app.errors import AppError
 from app.logging_setup import configure_logging
+from app.market_prices import current_json as pricing_json
 from app.rate_limit import RateLimitedError, SlidingWindowRateLimiter, client_ip, hash_ip
 from app.request_tracker import DiagnosticRequestTracker
 from app.scoring_config import GRADES
 from app.scraper import NexonAPIError, NexonAPIHandler
 from app.settings import Settings
-from app.spec_up import pricing_config
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -107,8 +107,6 @@ def _static_asset_version(path: str) -> str:
 APP_JS_VERSION = _static_asset_version(os.path.join(static_dir, "js", "app.js"))
 # 등급·색 컷오프(app/data/grades.toml). 페이지에 심어 두어 진단 전에도 도움말이 같은 값을 보여줍니다.
 GRADES_JSON = json.dumps(GRADES.raw, ensure_ascii=False)
-# 시세 설정: 스타포스·시드링 비용은 화면이 노작·연마석 시세로 계산합니다 (app.js starforceCost · specUpActions)
-PRICING_JSON = json.dumps(pricing_config(), ensure_ascii=False)
 
 if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
@@ -135,7 +133,8 @@ async def read_root(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="index.html",
-        context={"app_js_version": APP_JS_VERSION, "grades_json": GRADES_JSON, "pricing_json": PRICING_JSON},
+        # 시세: 스타포스·시드링·소울 비용은 화면이 계산합니다. 원격 prices.json 이 있으면 배포 없이 바뀝니다.
+        context={"app_js_version": APP_JS_VERSION, "grades_json": GRADES_JSON, "pricing_json": await pricing_json(settings.prices_url)},
         headers={"Cache-Control": "no-cache"},
     )
 

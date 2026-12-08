@@ -2,7 +2,9 @@
 <!-- 추천 목록은 리포트·시세가 바뀔 때만 한 번 계산해 specActions 에 둡니다 (화면을 그릴 때마다 다시 계산하지 않음) -->
 <div class="space-y-3" x-data="{ specActions: [] }" x-effect="specActions = specUpVisibleActions()">
     <div x-data="{ introMore: false }" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm">
-        <h3 class="font-black text-slate-800">스펙업 추천</h3>
+        <h3 class="font-black text-slate-800">스펙업 추천
+            <span x-show="window.MECULATOR_PRICING?.as_of" class="ml-1 text-[11px] font-bold text-slate-400"
+                  x-text="'시세 기준 ' + window.MECULATOR_PRICING?.as_of"></span></h3>
         <p class="mt-1 text-[12px] text-slate-500 leading-relaxed break-keep">
             스타포스·잠재능력·에디셔널·추가옵션·시드링·소울 증폭 강화마다 <span class="font-bold text-slate-700">기대 비용 100억 메소당 최종뎀 증가율</span>을 추정해 높은 순으로 보여줍니다.
             <!-- 모바일은 첫 문장만 두고 나머지는 '자세히'로 펼칩니다 -->

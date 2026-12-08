@@ -34,6 +34,14 @@ def _read_choice(name, default, choices):
     return chosen
 
 
+def _read_https(name):
+    raw = (os.getenv(name) or "").strip()
+    if raw and not raw.startswith("https://"):
+        logger.warning("Ignoring non-https %s=%r", name, raw)
+        return ""
+    return raw
+
+
 @dataclass(frozen=True)
 class Settings:
     # 동시에 Nexon API 를 호출하는 진단 수. 서비스 단계 키 기준 8 까지는 여유가 있습니다.
@@ -54,6 +62,8 @@ class Settings:
     rate_limit_per_hour: int = 600
     # X-Forwarded-For 에서 클라이언트 IP 로 쓸 위치. 프록시가 뒤에 붙이므로 기본 last.
     client_ip_xff_position: str = "last"
+    # 시장 시세 prices.json 주소(https). 비어 있으면 번들 시세만 씁니다 (app/market_prices.py).
+    prices_url: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -73,4 +83,5 @@ class Settings:
             rate_limit_per_10min=_read("RATE_LIMIT_PER_10MIN", defaults.rate_limit_per_10min, int, 0),
             rate_limit_per_hour=_read("RATE_LIMIT_PER_HOUR", defaults.rate_limit_per_hour, int, 0),
             client_ip_xff_position=_read_choice("CLIENT_IP_XFF_POSITION", defaults.client_ip_xff_position, ("last", "first")),
+            prices_url=_read_https("PRICES_URL"),
         )
