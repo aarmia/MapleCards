@@ -17,17 +17,24 @@ class ConfigError(ValueError):
 class Section:
     """TOML 테이블을 속성으로 읽는 읽기 전용 래퍼. 없는 키는 어디가 빠졌는지 알려주는 ConfigError 가 됩니다."""
 
-    __slots__ = ("_data", "_source")
+    __slots__ = ("_data", "_source", "_children")
 
     def __init__(self, data: dict, source: str):
         object.__setattr__(self, "_data", data)
         object.__setattr__(self, "_source", source)
+        object.__setattr__(self, "_children", {})  # 하위 테이블 래퍼. 진단 1건에 십만 번 넘게 읽혀 매번 새로 만들지 않습니다
 
     def __getattr__(self, name: str):
-        if name not in self._data:
-            raise ConfigError(f"{self._source}: '{name}' 항목이 없습니다")
-        value = self._data[name]
-        return Section(value, f"{self._source}.{name}") if isinstance(value, dict) else value
+        try:
+            value = self._data[name]
+        except KeyError:
+            raise ConfigError(f"{self._source}: '{name}' 항목이 없습니다") from None
+        if not isinstance(value, dict):
+            return value
+        child = self._children.get(name)
+        if child is None:
+            child = self._children[name] = Section(value, f"{self._source}.{name}")
+        return child
 
     def __setattr__(self, name, value):
         raise AttributeError("설정은 읽기 전용입니다")
