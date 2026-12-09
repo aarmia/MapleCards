@@ -344,9 +344,10 @@ def load_spec_up(path: Path = DATA_DIR / "spec_up.toml") -> Section:
     for part, table in data["listing"]["part_grades"].items():
         for number, spec in table.items():
             sides = [spec.get(k) for k in ("pot", "eddy") if k in spec]
-            if not number.isdigit() or not sides or not isinstance(spec.get("cost", 0), NUMBER) or not all(isinstance(side.get("lines", []), list) and len(side.get("stat", [0, 0])) == 2
+            if not number.isdigit() or not sides or not all(isinstance(side.get("lines", []), list) and len(side.get("stat", [0, 0])) == 2
+                                                           and len(side.get("cost", [0, 0])) == 2 and all(isinstance(v, NUMBER) for v in side.get("cost", []))
                                                            and ("label" in side) == bool(side.get("lines")) for side in sides):
-                raise ConfigError(f"{path.name}: listing.part_grades.{part}.{number} 의 pot·eddy 는 lines(+label) 와 stat [250제, 200제 이하], cost 는 숫자여야 합니다")
+                raise ConfigError(f"{path.name}: listing.part_grades.{part}.{number} 의 pot·eddy 는 lines(+label) 와 stat·cost [250제, 200제 이하] 여야 합니다")
     ring = data["seed_ring"]
     if not all(isinstance(v, list) and len(v) == 2 and 0 < v[0] <= v[1] < 100 for v in ring["burst_share"].values()) \
             or "default" not in ring["burst_share"] or not 0 < ring["continuous"].get("uptime", 0) <= 1:
