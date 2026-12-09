@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import os
+import sys
 import time
 from collections import Counter
 from contextlib import asynccontextmanager, suppress
@@ -80,6 +81,12 @@ request_tracker = DiagnosticRequestTracker(
     max_waiting=settings.queue_max_waiting,
     wait_timeout=settings.queue_wait_timeout,
 )
+
+# 분석(CPU 계산)을 스레드 하나로 제한합니다 (check_items 참고).
+analysis_slot = asyncio.Semaphore(1)
+# 분석 스레드가 도는 동안 이벤트 루프는 소켓 호출마다 GIL 을 돌려받으려고 교대 주기(기본 5ms)만큼 기다립니다.
+# 주기를 0.5ms 로 줄여 그 대기를 없앱니다. 측정(Windows, 진단 8건 동시): 루프 지연 최대 약 600ms → 약 50ms, 처리 시간 +10%.
+sys.setswitchinterval(0.0005)
 
 # IP 당 진단 요청 제한. /check-items 에만 적용하고 진행 상태 폴링과 정적 파일은 세지 않습니다.
 rate_limiter = SlidingWindowRateLimiter(
@@ -232,8 +239,12 @@ async def check_items(
             await request_tracker.set_stage(tracked_request_id, "analysis")
             analysis_started = time.perf_counter()
             unsupported: Counter = Counter()
-            # 분석 로직은 analyzer.build_report 에 모여 있어 골든 테스트와 같은 경로를 탑니다.
-            report = build_report(character_name, basic_info, item_data, stat_data, unsupported=unsupported, extras=extras)
+            # 분석은 CPU 계산(약 0.5초)이라 스레드로 넘깁니다. 이벤트 루프에서 돌리면 그동안 페이지·진행 상태 조회·
+            # 다른 진단의 Nexon 응답 처리가 모두 멈춥니다. 한 번에 하나만 돌립니다: 스레드가 여럿이면 GIL 을 두고
+            # 이벤트 루프와 경쟁해 응답이 다시 초 단위로 밀리고, 처리량은 어차피 늘지 않습니다.
+            async with analysis_slot:
+                report = await asyncio.to_thread(
+                    build_report, character_name, basic_info, item_data, stat_data, unsupported=unsupported, extras=extras)
             report["grades"] = GRADES.raw
             # dict 를 그대로 돌려주면 FastAPI 가 jsonable_encoder 로 한 번 더 훑습니다(1건당 약 3ms). 직접 직렬화합니다.
             # FastAPI JSONResponse 와 같은 옵션(공백 없는 구분자, NaN 금지)으로 바이트 단위까지 동일하게 유지합니다.
