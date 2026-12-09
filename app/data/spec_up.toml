@@ -93,22 +93,24 @@ scroll_cost = { armor = 0.5, accessory = 1 }
 [[listing.grades]]
 star = 22
 pot = [36, 33]
+pot_cost_share = 0.3333333    # 윗잠 큐브 몫을 한 번 더 1/3 로 (기댓값의 1/9, 2026-12-09 관리자 조정). 광휘 등급에는 두지 않습니다
 eddy = [16, 14]
 add = [190, 170]
 armor = { attack = 6, main = 1.5 }
 accessory = { attack = 6, main = 1.5 }
-scroll_cost = { armor = 70, accessory = 70 }
+scroll_cost = { armor = 35, accessory = 35 }   # 2026-12-09 관리자 조정 (70 → 35)
 
 [[listing.grades]]
 star = 23
 pot = [36, 33]
+pot_cost_share = 0.3333333    # 윗잠 큐브 몫을 한 번 더 1/3 로 (기댓값의 1/9, 2026-12-09 관리자 조정). 광휘 등급에는 두지 않습니다
 eddy = [21, 18]
 add = [205, 185]
 armor = { attack = 6, main = 2.25 }
 accessory = { attack = 6, main = 2.25 }
-scroll_cost = { armor = 85, accessory = 85 }
+scroll_cost = { armor = 60, accessory = 60 }   # 2026-12-09 관리자 조정 (85 → 60)
 
-# 광휘 아이템 전용 매물 등급 (250제라 [250제, 200제 이하] 두 값이 같음). 주문서 비용은 관리자 미지정이라 6등급과 같은 작당 85억
+# 광휘 아이템 전용 매물 등급 (250제라 [250제, 200제 이하] 두 값이 같음). 주문서 비용은 관리자 미지정이라 작당 85억 (6등급의 예전 값)
 [[listing.radiant_grades]]
 star = 18
 pot = [33, 33]

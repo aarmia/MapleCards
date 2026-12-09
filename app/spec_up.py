@@ -965,7 +965,8 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
             scroll[key] = rule.get("main", 0) * slots
         for key in ("str", "dex", "int", "luk"):
             scroll[key] = scroll.get(key, 0) + rule.get("all_stat", 0) * slots
-        cost = (pot_cost + eddy_cost) * config.cube_cost_share + slots * slot_cost * EOK
+        # pot_cost_share: 등급에 있으면 윗잠 큐브 몫에 한 번 더 곱합니다 (5·6등급, spec_up.toml)
+        cost = (pot_cost * grade.get("pot_cost_share", 1) + eddy_cost) * config.cube_cost_share + slots * slot_cost * EOK
         flame_share = config.radiant_flame_cost_share if target.get("radiant") else config.flame_cost_share
         add = None
         if piece["has_add"]:
@@ -1012,7 +1013,9 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
         if target.get("title") or target["names"]:
             spec = f"{target.get('title') or ' + '.join(target['names'])} · {spec}"
         flame_share = config.radiant_flame_cost_share if target.get("radiant") else config.flame_cost_share
-        craft = (f"잠재·에디 큐브 기댓값 × 1/{round(1 / config.cube_cost_share)}"
+        pot_share = config.cube_cost_share * grade.get("pot_cost_share", 1)
+        craft = ((f"잠재·에디 큐브 기댓값 × 1/{round(1 / config.cube_cost_share)}" if pot_share == config.cube_cost_share else
+                  f"윗잠 큐브 기댓값 × 1/{round(1 / pot_share)} + 에디 큐브 기댓값 × 1/{round(1 / config.cube_cost_share)}")
                  + (f" + 추옵 불꽃 × 1/{round(1 / flame_share)}" if add is not None else "") + " + " + " · ".join(dict.fromkeys(state[6] for state in states)))
         if any(discounted(piece) for piece in target["pieces"]):
             craft = f"({craft}) × {config.radiant_craft_share:g}"

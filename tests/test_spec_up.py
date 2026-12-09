@@ -203,6 +203,12 @@ class SpecUpTests(unittest.TestCase):
         self.assertEqual([a["grade"] for a in actions], sorted(a["grade"] for a in actions))
         self.assertEqual([a["final_damage"] for a in actions], sorted(a["final_damage"] for a in actions))  # 높은 등급일수록 큼
         self.assertTrue(all(a["listing_fixed"] > 0 and a["star"] == 0 for a in actions))  # 큐브·불꽃 기댓값 (노작·스타포스는 화면)
+        # 5등급은 윗잠 큐브 몫을 한 번 더 줄입니다 (pot_cost_share)
+        from app.scoring_config import SPEC_UP
+        with patch.dict(SPEC_UP.listing.grades[4], {"pot_cost_share": 1}):
+            full = listing_actions(row, item, context, "나이트로드", "luk", 285, {})
+        fixed = lambda found: next(a["listing_fixed"] for a in found if a["grade"] == 5)
+        self.assertLess(fixed(actions), fixed(full))
         self.assertEqual(listing_actions({**row, "total_score": 10_000}, item, context, "나이트로드", "luk", 285, {}), [])  # 더 좋은 장비면 없음
         # 메큘레이터 지수가 지금 지수의 min_index_gain_pct % 이상 오를 때만 추천
         small = {"total": 100.0, "rows": {"모자": row}, "context": context}
