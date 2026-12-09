@@ -196,7 +196,7 @@ document.addEventListener('alpine:init', () => {
         startStatusPolling() {
             this.stopStatusPolling();
             this.pollRequestStatus();
-            this.statusPollTimer = setInterval(() => this.pollRequestStatus(), 350);
+            this.statusPollTimer = setInterval(() => this.pollRequestStatus(), 700);
         },
 
         async fetchReport({ auto = false } = {}) {
