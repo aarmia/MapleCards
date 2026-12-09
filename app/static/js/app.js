@@ -516,13 +516,14 @@ document.addEventListener('alpine:init', () => {
             return true;
         },
 
-        // 요약 모달의 줄: 카드마다 아이콘·이름·강화(교체) 내용만. 여러 칸을 한꺼번에 바꾸는 추천은 칸마다 한 줄
+        // 요약 모달의 줄: 카드마다 아이콘·이름·강화(교체) 내용만. 여러 칸을 한꺼번에 바꾸는 추천은 칸마다 한 줄. replace = 교체하는 아이템
         specUpPlanRows(actions) {
             return actions.flatMap(action => {
+                const replace = (action.parts || [action]).some(part => part.listing_fixed !== undefined);
                 const text = (action.parts || [action]).map(part => (part.axis + ' ' + (this.specActionLabel(part) || '')).trim()).join(' · ');
                 return action.swaps?.length > 1
-                    ? action.swaps.map(swap => ({ icon: swap.icon || action.item.icon, name: swap.to, text }))
-                    : [{ icon: action.icon || action.item.icon, name: this.specTarget(action) || action.item.name, text }];
+                    ? action.swaps.map(swap => ({ icon: swap.icon || action.item.icon, name: swap.to, text, replace }))
+                    : [{ icon: action.icon || action.item.icon, name: this.specTarget(action) || action.item.name, text, replace }];
             });
         },
 

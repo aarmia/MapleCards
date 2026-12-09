@@ -218,5 +218,7 @@ app.report = {spec_up: {unit: 1e10}, results: [
 ]};
 const swapped = app.specUpActions(false, 6e9);
 assert.equal(JSON.stringify(swapped.map(c => [c.label, c.cost])), JSON.stringify([['교체 2', 4e9]]));
+assert.equal(app.specUpPlanRows(swapped)[0].replace, true);  // 요약 모달에서 교체 줄로 구분
+assert.equal(app.specUpPlanRows(cards)[0].replace, false);
 assert.equal(app.specUpActions(false, 3e9).map(c => c.axis).join(), '윗잠재');  // 교체할 메소가 안 되면 강화 그대로
 console.log('budget plan swaps upgrades for a better replacement: OK');
