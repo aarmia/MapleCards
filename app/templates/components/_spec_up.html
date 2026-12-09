@@ -1,6 +1,7 @@
 <!-- 스펙업 추천: 강화 행동을 기대 비용 100억 메소당 주스탯% 높은 순으로 (app/spec_up.py, app.js specUpActions) -->
 <!-- 추천 목록은 리포트·시세가 바뀔 때만 한 번 계산해 specActions 에 둡니다 (화면을 그릴 때마다 다시 계산하지 않음) -->
-<div class="space-y-3" x-data="{ specActions: [] }" x-effect="specActions = specUpVisibleActions()">
+<!-- planned(예산 계획 여부)도 목록과 같은 순간에 바꿉니다: 따로 읽으면 예산을 넣는 순간 전체 카드를 한 번 그렸다가 줄입니다 -->
+<div class="space-y-3" x-data="{ specActions: [], planned: false }" x-effect="specActions = specUpVisibleActions(); planned = !!specUpBudgetMeso()">
     <div x-data="{ introMore: false }" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm">
         <h3 class="font-black text-slate-800">스펙업 추천
             <span x-show="window.MECULATOR_PRICING?.as_of" class="ml-1 text-[11px] font-bold text-slate-400"
@@ -21,6 +22,19 @@
             최종뎀은 고정 프리셋의 강화 전후 비교에 따른 추정치이며 실제 DPS·전투력 상승을 보장하지 않습니다.
             기대 비용은 평균값입니다.
         </p>
+        <!-- 예산 계획: 보유 메소를 넣으면 효율 순으로 그 안에서 할 수 있는 추천만 담습니다 (app.js specUpActions 의 budget) -->
+        <label class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-slate-600">
+            <span>보유 메소</span>
+            <input type="text" inputmode="decimal" autocomplete="off" placeholder="예: 300" :value="specUpBudget"
+                   @input.debounce.300ms="specUpBudget = cleanPriceInput($event)"
+                   class="w-24 rounded border border-slate-200 bg-white px-2 py-1 text-right font-black text-slate-700 tabular-nums">
+            <span>억</span>
+            <span class="font-medium text-slate-400 break-keep">넣으면 효율이 높은 순서로, 이 메소 안에서 할 수 있는 강화만 담아 보여줍니다</span>
+        </label>
+        <p x-show="planned && specActions.length" class="mt-2 text-sm font-black text-emerald-700 bg-emerald-50 rounded-lg p-3 break-keep"
+           x-text="'추천 ' + specActions.length + '개 · 기대 비용 ' + formatMeso(specUpPlan(specActions).cost) + ' (남는 메소 ' + formatMeso(Math.max(0, (specUpBudgetMeso() || 0) - specUpPlan(specActions).cost)) + ') · 최종뎀 약 +' + specUpPlan(specActions).final_damage.toFixed(2) + '%'"></p>
+        <p x-show="planned && specActions.length" class="mt-1 text-[11px] font-medium text-slate-400 break-keep">
+            기대 비용은 평균이라 스타포스·잠재·추가옵션은 실제로 더 들 수 있습니다. 최종뎀 합계는 추천별 증가율을 곱한 근사입니다.</p>
         <details class="mt-3 text-xs text-slate-600">
             <summary class="cursor-pointer font-bold py-1">계산 가정과 지원 한계 확인</summary>
             <ul class="mt-2 list-disc pl-5 space-y-2 leading-relaxed break-keep">
@@ -31,9 +45,10 @@
         </details>
     </div>
 
-    <p x-show="!specActions.length" class="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-4">추천할 강화가 없습니다. 무기는 소울 증폭만, 보조무기·엠블렘·일반 특수 장비는 미지원이며, 시드링은 리레·컨티 4→5·5→6레벨만 지원합니다.</p>
+    <p x-show="!specActions.length && planned" class="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-4">이 메소 안에서 할 수 있는 추천이 없습니다. 보유 메소를 비우면 전체 추천이 보입니다.</p>
+    <p x-show="!specActions.length && !planned" class="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-4">추천할 강화가 없습니다. 무기는 소울 증폭만, 보조무기·엠블렘·일반 특수 장비는 미지원이며, 시드링은 리레·컨티 4→5·5→6레벨만 지원합니다.</p>
 
-    <template x-for="(action, index) in specActions.slice(0, specUpExpanded ? (report?.spec_up?.max || 50) : (report?.spec_up?.limit || 5))" :key="action.item.slot + action.axis + (action.variant || '') + (action.target_star || '') + (action.after_chain || '')">
+    <template x-for="(action, index) in specActions.slice(0, planned ? specActions.length : specUpExpanded ? (report?.spec_up?.max || 50) : (report?.spec_up?.limit || 5))" :key="action.item.slot + action.axis + (action.variant || '') + (action.target_star || '') + (action.after_chain || '')">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm animate-fade-in">
             <div class="flex flex-wrap md:flex-nowrap items-start gap-3">
                 <div x-show="!(action.swaps?.length > 1)" @click="action.item.symbol || openItemDetail(action.item)" class="relative p-1.5 rounded-2xl cursor-pointer hover:scale-110 transition-transform active:scale-95 shrink-0"
@@ -177,10 +192,10 @@
         </div>
     </template>
 
-    <p x-show="specUpExpanded && specActions.length > (report?.spec_up?.max || 50)"
+    <p x-show="!planned && specUpExpanded && specActions.length > (report?.spec_up?.max || 50)"
        class="text-center text-sm font-bold text-slate-400 py-2">너무나도 먼 미래입니다...</p>
 
-    <button type="button" x-show="specActions.length > (report?.spec_up?.limit || 5)" @click="specUpExpanded = !specUpExpanded"
+    <button type="button" x-show="!planned && specActions.length > (report?.spec_up?.limit || 5)" @click="specUpExpanded = !specUpExpanded"
             class="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50"
             x-text="specUpExpanded ? '접기' : '전체 ' + Math.min(specActions.length, report?.spec_up?.max || 50) + '개 보기'"></button>
 </div>

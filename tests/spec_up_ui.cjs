@@ -170,3 +170,22 @@ assert.equal(JSON.stringify(ranked.map(a => [a.item.slot, a.label || '', a.cost]
 assert.ok(Math.abs(ranked[0].final_damage - 2.01) < 1e-9);
 assert.equal(app.specActionNote(ranked[0]), '주스탯 +400 (% 미적용)');
 console.log('symbol upgrades rank and merge: OK');
+
+// 예산 계획: 효율 순으로 담되 남은 메소로 못 하는 추천은 건너뛰고, 그 아이템의 다음 성도 함께 빠집니다
+const sf = (star, final_damage) => ({axis: '스타포스', star, target_star: star + 1, level: 140, gain: 1, final_damage});
+app.report = {spec_up: {unit: 1e10}, results: [
+    {slot: 'a', name: '처음 보는 반지', part: '반지', level: 140, spec_up: [sf(17, 9), sf(18, 9), sf(19, 9)]},
+    {slot: 'b', name: 'B', spec_up: [{axis: '잠재', gain: 1, final_damage: 1, cost: 1e8}]},
+]};
+const stepCost = star => app.starforceCost(140, 1e7, star, star + 1);
+const plan = app.specUpActions(false, stepCost(17) + stepCost(18) + 1e8);  // 19→20성 은 못 함
+assert.equal(JSON.stringify(plan.map(a => [a.item.slot, a.label || ''])), JSON.stringify([['a', '17→19성'], ['b', '']]));
+const summary = app.specUpPlan(plan);
+assert.ok(Math.abs(summary.cost - (stepCost(17) + stepCost(18) + 1e8)) < 1e-3);
+assert.ok(Math.abs(summary.final_damage - 100 * (1.09 * 1.09 * 1.01 - 1)) < 1e-9);
+assert.equal(JSON.stringify(app.specUpActions(false, stepCost(17) - 1).map(a => a.item.slot)), JSON.stringify(['b']));  // 첫 성을 못 하면 뒤 성도 없음
+app.specUpBudget = '0.5';
+assert.equal(app.specUpBudgetMeso(), 5e7);
+app.specUpBudget = '';
+assert.equal(app.specUpBudgetMeso(), null);
+console.log('budget plan: OK');

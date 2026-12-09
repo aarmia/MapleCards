@@ -94,6 +94,7 @@ document.addEventListener('alpine:init', () => {
         // 시세 입력 중에는 카드 순서를 고정하고 비용·효율만 바로 바꿉니다. 순서가 바뀌어 카드가 움직이면 입력칸 포커스가 풀리기 때문입니다.
         specUpFrozen: null,
         specUpFreezeToken: 0,
+        specUpBudget: '',  // 보유 메소(억). 넣으면 이 메소 안에서 할 수 있는 추천만 담습니다
         // 장비창 배치 [슬롯, 열, 행]. 7열 격자: 1·2열 왼쪽 블록, 3~5열 캐릭터(1~4행)와 무기류(5행), 6·7열 오른쪽 블록.
         // 슬롯 이름은 넥슨 응답의 item_equipment_slot 과 같고, 칭호는 장비창에 보이지 않습니다.
         equipLayout: [
@@ -367,7 +368,18 @@ document.addEventListener('alpine:init', () => {
 
         // 화면에 보이는 목록: 시세 입력 중이면 고정한 순서 그대로 비용만 다시 계산, 아니면 전체를 다시 정렬
         specUpVisibleActions() {
-            return this.specUpFrozen ? this.specUpFrozen.map(action => this.priceAction(action)) : this.specUpActions();
+            return this.specUpFrozen ? this.specUpFrozen.map(action => this.priceAction(action)) : this.specUpActions(false, this.specUpBudgetMeso());
+        },
+
+        specUpBudgetMeso() {
+            const eok = Number(this.specUpBudget);
+            return eok > 0 ? eok * 1e8 : null;
+        },
+
+        // 예산 계획 요약: 담은 추천의 기대 비용 합과 최종뎀. 최종뎀은 단순 곱이라 추천끼리 겹치는 효과는 반영하지 않은 근사입니다.
+        specUpPlan(actions) {
+            return { cost: actions.reduce((sum, a) => sum + a.cost, 0),
+                final_damage: 100 * (actions.reduce((rate, a) => rate * (1 + a.final_damage / 100), 1) - 1) };
         },
 
         freezeSpecUp(actions) {
@@ -395,7 +407,7 @@ document.addEventListener('alpine:init', () => {
             return text !== '' && text !== '.' && Number.isFinite(Number(text));
         },
 
-        specUpActions(raw = false) {
+        specUpActions(raw = false, budget = null) {
             if (!this.report?.results) return [];
             const unit = this.report.spec_up?.unit || 1e10;
             const rows = [];
@@ -424,9 +436,12 @@ document.addEventListener('alpine:init', () => {
             for (const queue of Object.values(queues)) queue.sort((a, b) => a.star - b.star);
             const pending = new Set(rows), result = [], pickedChains = new Set();
             const slotsOf = a => a.slots || [a.item.slot];
+            let remaining = budget ?? Infinity;
             while (pending.size) {
                 let action = null;
                 for (const a of pending) {
+                    // 예산 계획: 남은 메소로 못 하는 추천은 건너뜁니다. 그 뒤에 서는 단계(같은 아이템의 다음 성, 광휘 순서)는 아래 규칙으로 함께 막힙니다.
+                    if (a.cost > remaining) continue;
                     if (a.axis === '스타포스' && queues[queue(a)][0] !== a) continue;
                     if (a.chain && [...pending].some(p => p.chain && p.chain < a.chain)) continue;  // 광휘는 정해진 순서대로
                     if (a.after_chain && !pickedChains.has(a.after_chain)) continue;  // 그 광휘 교체를 고른 뒤에만
@@ -434,6 +449,7 @@ document.addEventListener('alpine:init', () => {
                 }
                 if (!action) break;
                 pending.delete(action);
+                remaining -= action.cost;
                 if (action.chain) pickedChains.add(action.chain);
                 // 교체(매물·상위)를 추천했으면, 그 칸의 이후 추천은 더 높은 수준의 교체만 남깁니다 (지금 아이템 강화·낮은 매물 숨김)
                 if (action.listing_fixed !== undefined) {
