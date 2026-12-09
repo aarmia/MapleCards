@@ -80,15 +80,22 @@
                             </div>
                         </template>
                     </div>
+                    <!-- 예산 계획에서 한 아이템의 추천을 묶은 카드(action.parts)는 추천마다 한 줄, 그 외는 한 줄 -->
+                    <template x-for="(part, partIndex) in (action.parts || [action])" :key="partIndex">
+                    <div>
                     <p class="mt-1 text-[13px] font-bold text-slate-700 break-keep">
                         <span class="inline-block mr-1 text-[10px] px-1.5 py-0.5 rounded font-black text-white align-middle"
-                              :class="action.listing_fixed !== undefined ? 'bg-green-700' : 'bg-blue-600'" x-text="action.axis"></span>
-                        <span x-text="specActionLabel(action)"></span>
+                              :class="part.listing_fixed !== undefined ? 'bg-green-700' : 'bg-blue-600'" x-text="part.axis"></span>
+                        <span x-text="specActionLabel(part)"></span>
+                        <span x-show="action.parts" class="ml-1 text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap"
+                              x-text="'최종뎀 +' + part.final_damage.toFixed(2) + '% · ' + formatMeso(part.cost)"></span>
                     </p>
                     <!-- 교체 카드는 기대 비용 계산식을 보여주지 않습니다: 매물 교체는 설명 없음, 상위 교체는 세트 변화만 -->
-                    <p x-show="specActionNote(action)" class="mt-1 text-[11px] font-medium text-slate-400 leading-snug break-keep" x-text="specActionNote(action)"></p>
-                    <p x-show="action.combo" class="mt-0.5 text-[11px] font-bold text-slate-500 break-keep"
-                       x-text="'대표 구성: ' + action.combo + ' (성공의 ' + Math.round((action.combo_share || 0) * 100) + '%)'"></p>
+                    <p x-show="specActionNote(part)" class="mt-1 text-[11px] font-medium text-slate-400 leading-snug break-keep" x-text="specActionNote(part)"></p>
+                    <p x-show="part.combo" class="mt-0.5 text-[11px] font-bold text-slate-500 break-keep"
+                       x-text="'대표 구성: ' + part.combo + ' (성공의 ' + Math.round((part.combo_share || 0) * 100) + '%)'"></p>
+                    </div>
+                    </template>
                 </div>
                 <!-- 효율: 데스크톱은 오른쪽 열, 모바일은 이름 아래 한 줄 (최종뎀 · 지수 · 100억당) -->
                 <div class="basis-full md:basis-auto shrink-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg bg-emerald-50/60 px-2.5 py-1.5
@@ -112,26 +119,28 @@
                     <p class="text-[10px] font-bold text-slate-400">기대 비용</p>
                     <p class="font-black text-slate-700 tabular-nums" x-text="formatMeso(action.cost)"></p>
                 </div>
-                <template x-if="action.chance !== undefined">
+                <template x-for="(part, partIndex) in (action.parts || [action])" :key="partIndex">
+                <div class="contents">
+                <template x-if="part.chance !== undefined">
                     <div class="rounded-lg bg-slate-50 px-2.5 py-2">
-                        <p class="text-[10px] font-bold text-slate-400">1회 성공 확률</p>
-                        <p class="font-black text-slate-700 tabular-nums" x-text="(action.chance * 100).toFixed(action.chance >= 0.01 ? 2 : 4) + '%'"></p>
+                        <p class="text-[10px] font-bold text-slate-400" x-text="(action.parts ? part.axis + ' ' : '') + '1회 성공 확률'"></p>
+                        <p class="font-black text-slate-700 tabular-nums" x-text="(part.chance * 100).toFixed(part.chance >= 0.01 ? 2 : 4) + '%'"></p>
                     </div>
                 </template>
-                <template x-if="action.tries !== undefined">
+                <template x-if="part.tries !== undefined">
                     <div class="rounded-lg bg-slate-50 px-2.5 py-2">
-                        <p class="text-[10px] font-bold text-slate-400">평균 재설정</p>
-                        <p class="font-black text-slate-700 tabular-nums" x-text="Math.ceil(action.tries).toLocaleString() + '회'"></p>
+                        <p class="text-[10px] font-bold text-slate-400" x-text="(action.parts ? part.axis + ' ' : '') + '평균 재설정'"></p>
+                        <p class="font-black text-slate-700 tabular-nums" x-text="Math.ceil(part.tries).toLocaleString() + '회'"></p>
                     </div>
                 </template>
-                <template x-if="action.steps && action.steps.length">
+                <template x-if="part.steps && part.steps.length">
                     <div x-data="{ stepsExpanded: false }" class="col-span-2 md:col-span-4 rounded-lg border border-slate-100 px-2.5 py-2">
                         <div class="flex items-center justify-between gap-2 mb-1">
-                            <p class="text-[10px] font-bold text-slate-400" x-text="'단계별 목표 (현재 ' + action.current_grade + '급)'"></p>
-                            <button type="button" x-show="action.steps.length > 1" @click="stepsExpanded = !stepsExpanded"
+                            <p class="text-[10px] font-bold text-slate-400" x-text="'단계별 목표 (현재 ' + part.current_grade + '급)'"></p>
+                            <button type="button" x-show="part.steps.length > 1" @click="stepsExpanded = !stepsExpanded"
                                     :aria-expanded="stepsExpanded" :aria-label="stepsExpanded ? '추가옵션 목표 접기' : '추가옵션 전체 목표 보기'"
                                     class="inline-flex items-center gap-1 min-h-8 px-2 text-[11px] font-bold text-slate-600 hover:text-slate-900 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
-                                <span x-text="stepsExpanded ? '접기' : '더보기 (' + action.steps.length + ')'"></span>
+                                <span x-text="stepsExpanded ? '접기' : '더보기 (' + part.steps.length + ')'"></span>
                                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"
                                      class="w-4 h-4 transition-transform" :class="stepsExpanded ? 'rotate-180' : ''">
                                     <path d="m5 7.5 5 5 5-5"></path>
@@ -141,8 +150,8 @@
                         <div class="grid grid-cols-[auto_1fr_1fr_auto] gap-x-2 md:gap-x-3 gap-y-0.5 text-[11px] tabular-nums">
                             <span class="font-bold text-slate-400">목표</span><span class="font-bold text-slate-400 text-right">확률</span>
                             <span class="font-bold text-slate-400 text-right">기대 비용</span><span class="font-bold text-slate-400 text-right">최종뎀/100억</span>
-                            <template x-for="step in (stepsExpanded ? action.steps : action.steps.slice(0, 1))" :key="step.plus">
-                                <div class="contents" :class="step.plus === action.steps.reduce((a, b) => b.damage_efficiency > a.damage_efficiency ? b : a).plus ? 'text-emerald-700 font-black' : 'text-slate-600 font-bold'">
+                            <template x-for="step in (stepsExpanded ? part.steps : part.steps.slice(0, 1))" :key="step.plus">
+                                <div class="contents" :class="step.plus === part.steps.reduce((a, b) => b.damage_efficiency > a.damage_efficiency ? b : a).plus ? 'text-emerald-700 font-black' : 'text-slate-600 font-bold'">
                                     <span x-text="'+' + step.plus + '급 (' + step.target + ')'"></span>
                                     <span class="text-right" x-text="(step.chance * 100).toFixed(step.chance >= 0.01 ? 2 : 4) + '%'"></span>
                                     <span class="text-right" x-text="formatMeso(step.cost)"></span>
@@ -152,29 +161,29 @@
                         </div>
                     </div>
                 </template>
-                <template x-if="action.material">
+                <template x-if="part.material">
                     <div class="col-span-2 rounded-lg bg-amber-50 border border-amber-100 px-2.5 py-2">
                         <label class="flex items-center gap-2">
-                            <span class="text-[10px] font-bold text-amber-700 shrink-0" x-text="action.material.name + ' 시세'"></span>
+                            <span class="text-[10px] font-bold text-amber-700 shrink-0" x-text="part.material.name + ' 시세'"></span>
                             <!-- 화살표·휠로 바뀌지 않는 텍스트 입력. 타이핑마다 검사해 숫자면 바로 반영, 아니면 빨간 테두리 -->
                             <input type="text" inputmode="decimal" autocomplete="off" x-data="{ draft: null }"
                                    @focus="freezeSpecUp(specActions)" @blur="draft = null; unfreezeSpecUp()" @keydown.enter="$event.target.blur()"
                                    class="w-20 rounded border bg-white px-2 py-1 text-right font-black text-slate-700 tabular-nums"
                                    :class="draft !== null && !priceValid(draft) ? 'border-red-400' : 'border-amber-200'"
-                                   :value="draft ?? materialPrice(action)"
-                                   @input="draft = cleanPriceInput($event); if (priceValid(draft)) setMaterialPrice(action, draft)">
+                                   :value="draft ?? materialPrice(part)"
+                                   @input="draft = cleanPriceInput($event); if (priceValid(draft)) setMaterialPrice(part, draft)">
                             <span class="text-[11px] font-bold text-slate-500">억</span>
-                            <button type="button" x-show="materialPriceCustom(action)" @click="resetMaterialPrice(action)"
+                            <button type="button" x-show="materialPriceCustom(part)" @click="resetMaterialPrice(part)"
                                     class="ml-auto text-[10px] font-bold text-slate-400 hover:text-slate-600 underline">기본 시세로</button>
                         </label>
                     </div>
                 </template>
-                <template x-for="priced in (action.axis === '스타포스' || action.listing_fixed !== undefined
-                                             ? (action.price_items || [priceItem(action)]).map(p => ({ price_item: p })) : [])">
+                <template x-for="priced in (part.axis === '스타포스' || part.listing_fixed !== undefined
+                                             ? (part.price_items || [priceItem(part)]).map(p => ({ price_item: p })) : [])">
                     <div class="col-span-2 rounded-lg bg-amber-50 border border-amber-100 px-2.5 py-2">
                         <label class="flex items-center gap-2">
                             <span class="text-[10px] font-bold text-amber-700 shrink-0"
-                                  x-text="(action.price_items && action.price_items.length > 1) || specTarget(action) ? priced.price_item.name + ' 노작 시세' : '노작 시세'"></span>
+                                  x-text="(part.price_items && part.price_items.length > 1) || specTarget(part) ? priced.price_item.name + ' 노작 시세' : '노작 시세'"></span>
                             <input type="text" inputmode="decimal" autocomplete="off" x-data="{ draft: null }"
                                    @focus="freezeSpecUp(specActions)" @blur="draft = null; unfreezeSpecUp()" @keydown.enter="$event.target.blur()"
                                    class="w-24 rounded border bg-white px-2 py-1 text-right font-black text-slate-700 tabular-nums"
@@ -187,6 +196,8 @@
                                     class="ml-auto text-[10px] font-bold text-slate-400 hover:text-slate-600 underline">기본 시세로</button>
                         </label>
                     </div>
+                </template>
+                </div>
                 </template>
             </div>
         </div>
