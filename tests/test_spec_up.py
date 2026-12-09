@@ -20,6 +20,7 @@ from app.spec_up import (
     potential_distribution,
     seed_ring_action,
     soul_action,
+    symbol_actions,
 )
 from app.weapon import WeaponContext
 
@@ -47,6 +48,21 @@ class SpecUpTests(unittest.TestCase):
                     self.assertEqual(row["spec_up"], [])
                     self.assertEqual((row["total_score"], row["score_ratio"]), (42, 80))
                     self.assertEqual(report["count"], 0)
+
+    def test_symbol_levels_follow_saved_growth_and_count_main_stat_only(self):
+        context = reference_context("나이트로드", "luk")
+        symbol = lambda name, level, luk, growth: {"symbol_name": name, "symbol_level": level, "symbol_force": str(level * 10),
+                                                   "symbol_luk": str(luk), "symbol_growth_count": growth}
+        actions = symbol_actions({"symbol": [
+            symbol("아케인심볼 : 에스페라", 19, 2100, 9999),             # 아케인은 다루지 않음
+            symbol("어센틱심볼 : 아르크스", 8, 1900, 736 + 908),          # 성장치가 한 레벨만큼만
+            symbol("그랜드 어센틱심볼 : 기어드락", 9, 0, 909 + 1100),      # 두 레벨, 주스탯 없음
+            symbol("어센틱심볼 : 세르니움", 11, 2500, 0),                 # 최대 레벨
+        ]}, context)
+        self.assertEqual([(a["item"]["name"][-4:], a["star"], a["target_star"], a["cost"], a["stat_gain"], a["force_gain"]) for a in actions],
+                         [("아르크스", 8, 9, 7.507e8, 200, 10), ("기어드락", 9, 10, 39.45e8, 0, 10), ("기어드락", 10, 11, 47.08e8, 0, 10)])
+        self.assertAlmostEqual(actions[0]["final_damage"], 100 * context.stat_weight * 200 / context.stat_attack)
+        self.assertEqual(actions[1]["final_damage"], 0)
 
     def test_assumptions_follow_config_and_are_in_report(self):
         context = reference_context("나이트로드", "luk")

@@ -323,7 +323,10 @@ def load_spec_up(path: Path = DATA_DIR / "spec_up.toml") -> Section:
                     "final_items": list, "radiant_order": list, "radiant_followup_items": list, "radiant_craft_share": NUMBER, "radiant_grade2_from": NUMBER, "radiant_needs_pitched": NUMBER, "medal_add": NUMBER},
         "soul": {"min_level": NUMBER, "keyword": str, "reset_cost": list, "grade_up": list, "pity": list, "miracle": NUMBER,
                  "amplify": dict, "materials": dict},
+        "symbol": {"growth": list, "cost": dict},
     }, path.name)
+    if not all(isinstance(row, list) and len(row) == len(data["symbol"]["growth"]) for row in data["symbol"]["cost"].values()):
+        raise ConfigError(f"{path.name}: symbol.cost 의 지역마다 growth 와 같은 개수의 강화 메소가 필요합니다")
     soul = data["soul"]
     if not len(soul["grade_up"]) == len(soul["pity"]) == len(soul["reset_cost"]) - 1:
         raise ConfigError(f"{path.name}: soul.grade_up·pity 는 등급 수 − 1 개, reset_cost 는 등급 수여야 합니다")
