@@ -33,7 +33,7 @@ def str_pct(text):
 class SpecUpTests(unittest.TestCase):
     def test_challenger_items_get_listing_only_and_keep_scores(self):
         context = reference_context("나이트로드", "luk")
-        for name in ("도전자의 모자", "도전자의 컨티뉴어스 링", "강화된 도전자의 장갑"):
+        for name in ("도전자의 모자", "도전자의 컨티뉴어스 링", "강화된 도전자의 장갑", "타일런트 헤르메스 벨트"):
             for source in ("row", "api"):
                 with self.subTest(name=name, source=source):
                     row = {"slot": "모자", "name": name if source == "row" else "일반 모자",

@@ -1188,7 +1188,7 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
                    exclude_names=(), damage_total: float = 0.0, weapon: WeaponContext | None = None, standard: dict | None = None) -> dict:
     """진단 행마다 축별 강화 행동(row["spec_up"], 효율 내림차순)을 붙이고 전체 상위 행동을 돌려줍니다.
     items 는 진단한 아이템 전체(예비 특수 반지 포함)입니다.
-    도전자의 장비·무기류·특수 장비·놀장·이벤트 반지(exclude_names)는 제외하고, 슈페리얼(타일런트)은 스타포스 없이 상위 교체를 우선합니다.
+    무기류·특수 장비·놀장·이벤트 반지(exclude_names)는 제외하고, 도전자의 장비와 슈페리얼(타일런트)은 강화 없이 교체만 추천합니다.
     무기는 소울 증폭만 봅니다(weapon 이 있을 때)."""
     from app.calculator import max_starforce  # 순환 import 방지
 
@@ -1210,8 +1210,9 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
         row["spec_up"] = []
         # Exclude every upgrade axis, including seed rings, without removing
         # equipped stats from the character's baseline or changing item scores.
-        if "도전자의" in (row.get("name") or "") or "도전자의" in ((item or {}).get("item_name") or ""):
-            # 도전자의 장비는 강화 추천 없이 매물 교체만 (방어구·장신구)
+        names = (row.get("name") or "", (item or {}).get("item_name") or "")
+        if any("도전자의" in name or superior_keyword in name for name in names):
+            # 도전자의 장비와 타일런트(슈페리얼, 15성이 한계)는 강화 추천 없이 교체만 (방어구·장신구). 교체가 없으면 추천도 없습니다
             if item and not row.get("is_wse") and not row.get("is_special"):
                 row["spec_up"] = [finish(a) for a in replace_first_only(
                     listing_actions(row, item, context, class_name, main_stat, char_level, cube_memo, standard, weapon, items))]
@@ -1238,11 +1239,10 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
                 count += len(row["spec_up"])
             continue
         level, part, slot, name = row["level"], row["part"], row["slot"], row["name"]
-        superior = superior_keyword in name
         actions = []
-        if not superior and item.get("starforce_scroll_flag") != "사용":
+        if item.get("starforce_scroll_flag") != "사용":
             star = int(item.get("starforce") or 0)
-            cap = min(max_starforce(level, name, superior), starforce_recommendation_cap(name))
+            cap = min(max_starforce(level, name), starforce_recommendation_cap(name))
             actions += starforce_steps(name, part, slot, level, star, cap, class_name, main_stat, context)
         benchmarks = (row.get("scoring_basis") or {}).get("benchmarks") or {}
         for kind, key in (("potential", "pot"), ("additional", "pot_additional")):
