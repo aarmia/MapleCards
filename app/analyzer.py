@@ -7,7 +7,6 @@ from app.calculator import (
     calculate_item_score,
     calculate_potential_score,
     final_stat_float,
-    final_stat_value,
     flame_best_add_option,
     get_main_stat,
     get_potential_options,
@@ -636,9 +635,8 @@ def build_report(character_name, basic_info, item_data, stat_data, unsupported=N
     index = standard_index([*items, *extra_items], char_class, main_stat)
     spec_up = attach_spec_up(evaluate_list, [*items, *extra_items], profile["context"], char_class, main_stat, char_level,
                              SCORING.special_items.limited_names, damage_total, profile["weapon"], index)
-    # 심볼은 장비 칸이 아니라 따로 둡니다. force = 스탯창 어센틱포스 (심볼 밖에서 오는 포스 포함)
-    spec_up["symbols"] = {"force": final_stat_value(stat_data, "어센틱포스"),
-                          "actions": [finish(action) for action in symbol_actions((extras or {}).get("symbol"), profile["context"])]}
+    # 심볼은 장비 칸이 아니라 따로 둡니다
+    spec_up["symbols"] = [finish(action) for action in symbol_actions((extras or {}).get("symbol"), profile["context"])]
     weapon_item = next((item for item in items if item.get("item_equipment_slot") == "무기"), None)
     overall_review, all_sorted_results = generate_overall_review(evaluate_list, weapon_item)
     overall_review["standard_total"] = index["total"]

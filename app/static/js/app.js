@@ -60,12 +60,6 @@ function sfStepCosts(cfg, level, basePrice) {
     return costs;
 }
 
-// 어센틱포스에 따른 주는 피해 배율 (넥슨 공식 가이드): 요구치보다 10 높을 때마다 +5% (최대 +25%), 10 낮을 때마다 −10% (최소 5%)
-function forceRate(force, need) {
-    const gap = force - need;
-    return gap >= 0 ? 1 + Math.min(gap, 50) / 200 : Math.max(0.05, 1 + gap / 100);
-}
-
 // 티어 이름 → 화면 스타일. 각 티어의 점수 기준은 서버의 app/data/grades.toml 이 정합니다.
 const CARD_CLASS = {
     transcendent: 'border-[3px] border-indigo-500 shadow-[0_0_15px_rgba(99,102,241,0.4)] bg-indigo-50/30',
@@ -100,7 +94,6 @@ document.addEventListener('alpine:init', () => {
         // 시세 입력 중에는 카드 순서를 고정하고 비용·효율만 바로 바꿉니다. 순서가 바뀌어 카드가 움직이면 입력칸 포커스가 풀리기 때문입니다.
         specUpFrozen: null,
         specUpFreezeToken: 0,
-        symbolForceNeed: '',  // 목표 보스의 요구 어센틱포스. 비우면 심볼 강화는 주스탯 증가만 셉니다
         // 장비창 배치 [슬롯, 열, 행]. 7열 격자: 1·2열 왼쪽 블록, 3~5열 캐릭터(1~4행)와 무기류(5행), 6·7열 오른쪽 블록.
         // 슬롯 이름은 넥슨 응답의 item_equipment_slot 과 같고, 칭호는 장비창에 보이지 않습니다.
         equipLayout: [
@@ -354,12 +347,7 @@ document.addEventListener('alpine:init', () => {
         // 스펙업 추천: 100억당 최종뎀으로 정렬. 사용자 변경 시세도 같은 기준으로 반영합니다.
         // 시세로 비용·효율을 다시 매깁니다. 스타포스는 노작 시세로 star → target_star 기대 비용, 시드링은 연마석 시세, 잠재·추옵은 서버가 준 고정 비용.
         priceAction(action, unit = this.report?.spec_up?.unit || 1e10) {
-            let { cost, gain, final_damage } = action;
-            if (action.force_gain !== undefined) {  // 심볼: 주스탯 몫(서버) × 목표 보스에서의 포스 배율 변화. force = 앞서 고른 심볼 강화를 더한 포스
-                const need = Number(this.symbolForceNeed), force = action.force ?? this.report.spec_up.symbols.force;
-                final_damage = 100 * ((1 + action.stat_damage / 100) * (need > 0 ? forceRate(force + action.force_gain, need) / forceRate(force, need) : 1) - 1);
-                gain = final_damage / this.report.spec_up.final_damage_per_pct;
-            }
+            let cost = action.cost;
             if (action.axis === '스타포스') {
                 cost = this.starforceCost(action.level, Math.round(this.specUpPrice(action) * 1e8), action.star, action.target_star ?? action.star + 1);
             }
@@ -373,8 +361,8 @@ document.addEventListener('alpine:init', () => {
                     ? action.price_items.reduce((sum, item) => sum + craft({ price_item: item }, item.level), 0) + action.listing_fixed
                     : craft(action, action.level) * (action.pieces || 1) + action.listing_fixed;
             }
-            return { ...action, cost, gain, final_damage, efficiency: cost > 0 ? gain / (cost / unit) : 0,
-                damage_efficiency: cost > 0 ? final_damage / (cost / unit) : 0 };
+            return { ...action, cost, efficiency: cost > 0 ? action.gain / (cost / unit) : 0,
+                damage_efficiency: cost > 0 ? action.final_damage / (cost / unit) : 0 };
         },
 
         // 화면에 보이는 목록: 시세 입력 중이면 고정한 순서 그대로 비용만 다시 계산, 아니면 전체를 다시 정렬
@@ -414,7 +402,7 @@ document.addEventListener('alpine:init', () => {
             for (const item of this.report.results) {
                 for (const action of item.spec_up || []) rows.push(this.priceAction({ ...action, item }, unit));
             }
-            for (const action of this.report.spec_up?.symbols?.actions || []) rows.push(this.priceAction(action, unit));
+            for (const action of this.report.spec_up?.symbols || []) rows.push(this.priceAction(action, unit));
             if (raw) return rows;
             // 매물 교체는 아이템마다 효율이 가장 좋은 등급 하나만 남깁니다 (시세에 따라 바뀌므로 화면에서 고릅니다).
             const bestListing = {};
@@ -436,12 +424,9 @@ document.addEventListener('alpine:init', () => {
             for (const queue of Object.values(queues)) queue.sort((a, b) => a.star - b.star);
             const pending = new Set(rows), result = [], pickedChains = new Set();
             const slotsOf = a => a.slots || [a.item.slot];
-            let force = this.report.spec_up?.symbols?.force || 0;
             while (pending.size) {
                 let action = null;
                 for (const a of pending) {
-                    // shortcut: 한 레벨로는 피해가 안 오르는 심볼은 건너뜁니다. 요구 포스보다 100 넘게 모자란 보스를 넣으면 여러 레벨 뒤의 이득도 빠집니다. 그런 입력이 실제로 나오면 레벨 묶음으로 계산.
-                    if (a.force_gain !== undefined && a.final_damage <= 0) continue;
                     if (a.axis === '스타포스' && queues[queue(a)][0] !== a) continue;
                     if (a.chain && [...pending].some(p => p.chain && p.chain < a.chain)) continue;  // 광휘는 정해진 순서대로
                     if (a.after_chain && !pickedChains.has(a.after_chain)) continue;  // 그 광휘 교체를 고른 뒤에만
@@ -464,12 +449,7 @@ document.addEventListener('alpine:init', () => {
                     }
                 }
                 if (action.axis === '스타포스') queues[queue(action)].shift();
-                const symbol = action.force_gain !== undefined;
-                if (symbol) {  // 포스가 올랐으니 남은 심볼 강화의 포스 몫을 다시 계산합니다 (같은 심볼은 싼 낮은 레벨이 먼저 뽑힙니다)
-                    action.force = force;
-                    force += action.force_gain;
-                    for (const p of pending) if (p.force_gain !== undefined) Object.assign(p, this.priceAction({ ...p, force }, unit));
-                }
+                const symbol = !!action.item.symbol;  // 심볼도 같은 심볼의 연속 레벨을 합칩니다 (낮은 레벨이 더 싸서 먼저 뽑힙니다)
                 const previous = result[result.length - 1];
                 if (previous && (action.axis === '스타포스' || symbol) && previous.axis === action.axis
                     && previous.item.slot === action.item.slot && previous.target_star === action.star
@@ -480,11 +460,7 @@ document.addEventListener('alpine:init', () => {
                     previous.cost += action.cost;
                     previous.target_star = action.target_star;
                     previous.label = (previous.prefix || '') + previous.star + '→' + previous.target_star + (symbol ? '레벨' : '성');
-                    if (symbol) {  // 합친 뒤에도 priceAction 이 같은 값을 내도록 서버 몫을 함께 합칩니다
-                        previous.stat_damage = 100 * ((1 + previous.stat_damage / 100) * (1 + action.stat_damage / 100) - 1);
-                        previous.stat_gain += action.stat_gain;
-                        previous.force_gain += action.force_gain;
-                    }
+                    if (symbol) previous.stat_gain += action.stat_gain;
                     if (previous.index_gain != null || action.index_gain != null)
                         previous.index_gain = Math.round(((previous.index_gain || 0) + (action.index_gain || 0)) * 10) / 10;
                     previous.efficiency = previous.gain / (previous.cost / unit);
@@ -511,10 +487,7 @@ document.addEventListener('alpine:init', () => {
         // 카드 설명 줄: 매물 교체는 없음, 상위 교체는 세트 변화만, 나머지는 서버 설명 그대로
         specActionNote(action) {
             if (action.axis === '매물 교체') return '';
-            if (action.force_gain !== undefined) {
-                return (action.stat_gain ? '주스탯 +' + action.stat_gain + ' · ' : '') + '어센틱포스 +' + action.force_gain
-                    + (Number(this.symbolForceNeed) > 0 ? ' (요구 포스 ' + Number(this.symbolForceNeed) + ' 보스 기준)' : '');
-            }
+            if (action.item.symbol) return '주스탯 +' + action.stat_gain + ' (% 미적용)';
             if (action.axis === '상위 교체') return action.set_change || '';
             return action.detail || '';
         },

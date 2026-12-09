@@ -1105,10 +1105,9 @@ SYMBOL_AXIS = "심볼 강화"
 
 
 def symbol_actions(symbol_data: dict | None, context: StatContext) -> list[dict]:
-    """어센틱·그랜드 어센틱심볼: 이미 쌓인 성장치로 올릴 수 있는 레벨마다 행동 하나 (메소만 내면 되는 강화).
+    """어센틱심볼 6종: 이미 쌓인 성장치로 올릴 수 있는 레벨마다 행동 하나 (메소만 내면 되는 강화, 그 이상은 추천하지 않음).
     주스탯은 레벨마다 같은 양이 늘어(일반 직업 200L + 300, 제논·데몬어벤져도 같은 비율) 레벨당 증가 = 지금 값 × 2 ÷ (2L + 3).
-    % 가 적용되지 않는 스탯이라 최종뎀 = w × 증가량 ÷ 스탯 공격력. 여기서는 주스탯 몫만 세고,
-    포스 몫은 목표 보스의 요구 포스에 따라 달라 화면이 더합니다 (app.js priceAction).
+    % 가 적용되지 않는 스탯이라 최종뎀 = w × 증가량 ÷ 스탯 공격력. 어센틱포스가 보스에게 주는 피해 변화는 세지 않습니다.
     레벨은 star·target_star 에 담습니다: 화면이 스타포스처럼 같은 심볼의 연속 단계를 합칩니다."""
     config = SPEC_UP.symbol
     attack = context.stat_attack
@@ -1118,10 +1117,9 @@ def symbol_actions(symbol_data: dict | None, context: StatContext) -> list[dict]
         kind, _, region = (symbol.get("symbol_name") or "").partition(" : ")
         costs = config.cost.get(region)
         level = int(symbol.get("symbol_level") or 0)
-        if "어센틱" not in kind or not costs or level < 1 or per_pct <= 0:
-            continue
         stat = sum(float(symbol.get(f"symbol_{name.lower()}") or 0) for name in context.main_names) * 2 / (2 * level + 3)
-        force = float(symbol.get("symbol_force") or 0) / level
+        if kind != "어센틱심볼" or not costs or level < 1 or stat <= 0 or per_pct <= 0:
+            continue
         growth = float(symbol.get("symbol_growth_count") or 0)
         item = {"slot": symbol["symbol_name"], "name": symbol["symbol_name"], "part": "심볼", "icon": symbol.get("symbol_icon"), "symbol": True}
         while level <= len(costs) and growth >= config.growth[level - 1]:
@@ -1129,8 +1127,8 @@ def symbol_actions(symbol_data: dict | None, context: StatContext) -> list[dict]
             damage = 100 * context.stat_weight * stat / attack
             attack += context.stat_weight * stat
             actions.append({"axis": SYMBOL_AXIS, "label": f"{level}→{level + 1}레벨", "star": level, "target_star": level + 1,
-                            "final_damage": damage, "stat_damage": damage, "gain": damage / per_pct, "model": "symbol_stat",
-                            "stat_gain": round(stat), "force_gain": round(force), "cost": round(costs[level - 1] * EOK), "item": item})
+                            "final_damage": damage, "gain": damage / per_pct, "model": "symbol_stat", "stat_gain": round(stat),
+                            "cost": round(costs[level - 1] * EOK), "item": item})
             level += 1
     return actions
 
@@ -1160,7 +1158,7 @@ def recommendation_assumptions(context: StatContext, class_name: str) -> list[st
         "잠재는 설정된 줄별 확률·등급업 천장 기준입니다. 기대 비용은 평균이지 예산 내 성공 보장이 아니며, 증가량은 목표 이상 결과들의 조건부 평균입니다.",
         "소울 증폭은 지금 소울 잠재 줄을 넥슨 공식 확률표의 다음 단계 수치로 바꿔 비교합니다. 비용은 게이지를 반영한 기대 시도 수 × (메소 + 에테르 시세)입니다. 0→1단계는 소울 잠재가 레어로 생긴다고 보고 미라클 기준으로 레전드리까지 올린 뒤 첫 줄 포함 공/마% 두 줄이 나올 때까지의 평균 재설정 비용을 더합니다.",
         f"매물 교체는 같은 아이템을 등급별 목표 상태(spec_up.toml [listing], 6등급)로 직접 만드는 기댓값을 비용으로 봅니다: 노작 시세 + 스타포스 0→목표 성 + 레어부터 잠재·에디 큐브 기댓값의 1/3 + 추옵 불꽃 기댓값의 1/3(광휘 1/4) + 주문서. 광휘 아이템은 전용 3단계 매물. 메큘레이터 지수가 {SPEC_UP.listing.min_index_gain_pct:g}% 이상 오를 때만 추천하고, 아이템마다 효율이 가장 좋은 등급 하나만 보여 줍니다.",
-        "어센틱·그랜드 어센틱심볼 강화는 이미 쌓인 성장치로 올릴 수 있는 레벨만 추천합니다. 기본은 주스탯 증가만 세고, 목표 보스의 요구 어센틱포스를 입력하면 공식 규칙(요구치보다 10 높을 때마다 주는 피해 +5%, 최대 +25% · 10 낮을 때마다 −10%)에 따른 변화를 더합니다. 11레벨의 지역 보스 데미지 +20% 와 아케인심볼은 계산하지 않습니다.",
+        "어센틱심볼 6종 강화는 이미 쌓인 성장치로 올릴 수 있는 레벨까지만 추천하고, 레벨당 늘어나는 주스탯(% 미적용)만 최종뎀에 셉니다. 어센틱포스에 따른 보스 피해 변화, 11레벨의 지역 보스 데미지 +20%, 그랜드 어센틱심볼·아케인심볼은 계산하지 않습니다.",
         f"시드링은 {class_name}의 리레 15초/20초 딜 비중 {s15*100:.2f}%/{s20*100:.2f}%, 컨티 가동률 {SPEC_UP.seed_ring.continuous['uptime']*100:g}%를 가정합니다. 직업표에는 비실측 자료가 포함되며 개인 캐릭터 실측값이 아닙니다.",
     ]
 

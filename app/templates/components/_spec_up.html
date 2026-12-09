@@ -21,14 +21,6 @@
             최종뎀은 고정 프리셋의 강화 전후 비교에 따른 추정치이며 실제 DPS·전투력 상승을 보장하지 않습니다.
             기대 비용은 평균값입니다.
         </p>
-        <!-- 심볼 강화의 포스 몫은 보스마다 달라, 사용자가 요구 포스를 넣었을 때만 더합니다 -->
-        <label x-show="report?.spec_up?.symbols?.actions?.length" class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-slate-600">
-            <span>목표 보스 요구 어센틱포스</span>
-            <input type="text" inputmode="numeric" autocomplete="off" placeholder="예: 700" x-model.debounce.300ms="symbolForceNeed"
-                   class="w-20 rounded border border-slate-200 bg-white px-2 py-1 text-right font-black text-slate-700 tabular-nums">
-            <span class="font-medium text-slate-400 break-keep"
-                  x-text="'내 어센틱포스 ' + (report?.spec_up?.symbols?.force ?? 0) + ' · 비우면 심볼 강화는 주스탯 증가만 계산합니다'"></span>
-        </label>
         <details class="mt-3 text-xs text-slate-600">
             <summary class="cursor-pointer font-bold py-1">계산 가정과 지원 한계 확인</summary>
             <ul class="mt-2 list-disc pl-5 space-y-2 leading-relaxed break-keep">

@@ -160,18 +160,13 @@ assert.equal(after[1].index_gain, 2.4);  // 합친 카드의 지수 증가는 �
 assert.ok(!after.some(a => a.label === '17→18성'));  // 교체한 칸의 지금 아이템 스타포스는 숨김
 console.log('radiant follow-up starforce after the replacement: OK');
 
-// 심볼 강화: 요구 포스를 넣으면 포스 몫을 더하고, 앞서 고른 강화만큼 오른 포스로 다음 단계를 계산해 같은 심볼은 합칩니다
-const step = (star, cost) => ({axis: '심볼 강화', star, target_star: star + 1, label: '', cost, gain: 0, final_damage: 0,
-    stat_damage: 0, stat_gain: 0, force_gain: 10, item: {slot: 's', name: '기어드락', symbol: true}});
-app.report = {spec_up: {unit: 1e10, final_damage_per_pct: 0.5, symbols: {force: 730, actions: [step(8, 1e9), step(9, 2e9), step(10, 3e9)]}}, results: []};
-assert.equal(app.specUpActions().length, 0); // 주스탯이 없는 심볼은 요구 포스 없이는 추천하지 않음
-app.symbolForceNeed = '700'; // 730 → 750 까지만 피해가 오름 (115% → 125%), 세 번째 레벨은 이득 없음
-const merged = app.specUpActions();
-assert.equal(merged.length, 1);
-assert.deepEqual([merged[0].label, merged[0].cost, merged[0].force_gain], ['8→10레벨', 3e9, 20]);
-assert.ok(Math.abs(merged[0].final_damage - 100 * (1.25 / 1.15 - 1)) < 1e-9);
-assert.ok(Math.abs(app.priceAction(merged[0]).final_damage - merged[0].final_damage) < 1e-9); // 시세 입력 중 재계산도 같은 값
-app.symbolForceNeed = '760'; // 부족하면 10당 −10%: 70% → 100%
-assert.ok(Math.abs(app.specUpActions()[0].final_damage - 100 * (1 / 0.7 - 1)) < 1e-9);
-app.symbolForceNeed = '';
-console.log('symbol force pricing: OK');
+// 심볼 강화: 장비 추천과 같은 순위에 서고, 같은 심볼의 연속 레벨은 한 카드로 합칩니다
+const step = (star, cost) => ({axis: '심볼 강화', star, target_star: star + 1, label: star + '→' + (star + 1) + '레벨', cost, gain: 2, final_damage: 1,
+    stat_gain: 200, item: {slot: 's', name: '어센틱심볼 : 아르크스', part: '심볼', symbol: true}});
+app.report = {spec_up: {unit: 1e10, symbols: [step(8, 1e9), step(9, 2e9)]}, results: [
+    {slot: 'b', name: 'B', spec_up: [{axis: '잠재', gain: 1, final_damage: 1, cost: 5e9}]}]};
+const ranked = app.specUpActions();
+assert.equal(JSON.stringify(ranked.map(a => [a.item.slot, a.label || '', a.cost])), JSON.stringify([['s', '8→10레벨', 3e9], ['b', '', 5e9]]));
+assert.ok(Math.abs(ranked[0].final_damage - 2.01) < 1e-9);
+assert.equal(app.specActionNote(ranked[0]), '주스탯 +400 (% 미적용)');
+console.log('symbol upgrades rank and merge: OK');
