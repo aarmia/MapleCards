@@ -221,4 +221,5 @@ assert.equal(JSON.stringify(swapped.map(c => [c.label, c.cost])), JSON.stringify
 assert.equal(app.specUpPlanRows(swapped)[0].replace, true);  // 요약 모달에서 교체 줄로 구분
 assert.equal(app.specUpPlanRows(cards)[0].replace, false);
 assert.equal(app.specUpActions(false, 3e9).map(c => c.axis).join(), '윗잠재');  // 교체할 메소가 안 되면 강화 그대로
+assert.equal(app.priceAction({listing_fixed: 250e8, fixed_price: true, gain: 1, final_damage: 1, level: 200, target_star: 0, item: {name: '엠블렘'}}).cost, 250e8);  // 엠블렘: 기댓값이 곧 비용
 console.log('budget plan swaps upgrades for a better replacement: OK');

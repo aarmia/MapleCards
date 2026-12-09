@@ -187,7 +187,7 @@
                         </label>
                     </div>
                 </template>
-                <template x-for="priced in (part.axis === '스타포스' || part.listing_fixed !== undefined
+                <template x-for="priced in (part.axis === '스타포스' || (part.listing_fixed !== undefined && !part.fixed_price)
                                              ? (part.price_items || [priceItem(part)]).map(p => ({ price_item: p })) : [])">
                     <div class="col-span-2 rounded-lg bg-amber-50 border border-amber-100 px-2.5 py-2">
                         <label class="flex items-center gap-2">

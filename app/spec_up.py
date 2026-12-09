@@ -26,7 +26,7 @@ from app.flame_damage import rewards as flame_rewards
 from app.potential import StatContext, analyze_lines, convert_line
 from app.scoring_config import CLASSES, DATA_DIR, POTENTIAL, SCORING, SPEC_UP, STARFORCE_COST
 from app.set_projection import BOSS, DAWN, MEMBERS, PITCHED, RADIANT
-from app.weapon import _BOSS, _DAMAGE, _IED, SOUL_KEYS, WeaponContext, analyze_weapon_lines, fixed_option_pct
+from app.weapon import _BOSS, _DAMAGE, _IED, SOUL_KEYS, WeaponContext, analyze_weapon_lines, convert_weapon_line, fixed_option_pct
 
 ODDS = json.loads((DATA_DIR / "potential_odds.json").read_text(encoding="utf-8"))
 # 상위 아이템 교체용 카탈로그·세트 효과 표 (scripts/collect_catalog.py 가 수집, 없는 항목은 관리자가 추가)
@@ -514,6 +514,59 @@ def special_replace_action(row: dict, item: dict, items: list, context: StatCont
             "price_item": {"name": target, "part": part, "slot": row.get("slot"), "level": level},
             "detail": f"{note} + 세트 {set_text} ({set_value:+.1f}%p) · 비용 = {target} 시세 (교환 불가라 직접 입력)",
             "set_change": f"세트 {set_text} ({set_value:+.1f}%p)" if set_text else ""}
+
+
+MITRA = "미트라의 분노"   # 칠흑 엠블렘. 이름은 "미트라의 분노 : <직업군>"
+
+
+def emblem_actions(row: dict, item: dict, items: list, context: StatContext, weapon: WeaponContext | None, standard: dict | None,
+                   class_name: str, main_stat: str, char_level: int) -> list[dict]:
+    """엠블렘 → 직업군의 미트라의 분노(칠흑) 교체. 이미 미트라면 같은 아이템의 상위 매물.
+    등급은 spec_up.toml [[listing.emblem_grades]] (윗잠·에디 줄 합계와 기댓값). 스타포스·추옵·주문서가 없어 비용은 기댓값 그대로이고
+    (fixed_price: 화면이 노작 시세·스타포스를 더하지 않음), 이득·메큘레이터 지수 기준과 세트 변화는 다른 칠흑 교체와 같습니다."""
+    config = SPEC_UP.listing
+    target, current = f"{MITRA} : {job_group(class_name)}", row.get("total_score")
+    if weapon is None or current is None or target not in CATALOG_ITEMS or final_damage_per_pct(context) <= 0:
+        return []
+    same = " ".join((item.get("item_name") or "").split()) == target
+    delta, changes = (None, {}) if same else set_change(items, [{**other, "item_name": target} if other is item else other for other in items])
+    base, level = CATALOG_ITEMS[target].get("base") or {}, CATALOG_ITEMS[target]["level"]
+    std_row = (standard or {}).get("rows", {}).get(row["slot"])
+
+    def value(grade, ctx, wpn):  # 주스탯 %p: 기본 옵션 + 윗잠·에디 줄(공% 환산 ÷ 유효 스탯 1% 의 공% 가치) + 세트 변화
+        lines = [f"{wpn.attack_label} +{grade[kind]['attack']:g}%" for kind in ("pot", "eddy")]
+        lines += [f"몬스터 방어율 무시 +{grade['pot']['ied']:g}%"] if grade["pot"].get("ied") else []
+        return (fixed_option_pct(base, wpn, class_name, main_stat, char_level, True)
+                + sum(convert_weapon_line(line, wpn, char_level)[0] for line in lines) / wpn.stat_pct_unit
+                + (set_fields_pct(delta, ctx, wpn, char_level) if delta else 0.0))
+
+    set_value = set_fields_pct(delta, context, weapon, char_level) if delta else 0.0
+    set_text = ", ".join(f"{name} {old}→{new}" for name, (old, new) in sorted(changes.items()))
+    set_note = f"세트 {set_text} ({set_value:+.1f}%p)" if set_text else ""
+    actions = []
+    for number, grade in enumerate(config.emblem_grades, 1):
+        gain = value(grade, context, weapon) - current
+        if gain <= 0.05:
+            continue
+        index_gain = None
+        if std_row is not None:
+            index_gain = value(grade, standard["context"], standard["weapon"]) - std_row["total_score"]
+            if index_gain < standard["total"] * config.min_index_gain_pct / 100:
+                continue
+        label, ied = weapon.attack_label, grade["pot"].get("ied")
+        spec = f"윗잠 {f'방무 {ied:g}% + ' if ied else ''}{label} {grade['pot']['attack']:g}% · 에디 {label} {grade['eddy']['attack']:g}%"
+        action = {"axis": LISTING_AXIS if same else UPGRADE_AXIS, "label": to_replace(spec if same else f"{target} · {spec}"), "grade": number,
+                  "final_damage": gain * final_damage_per_pct(context), "gain": gain, "model": "listing_linear", "level": level, "pieces": 1,
+                  "star": 0, "target_star": 0, "listing_fixed": grade["cost"] * EOK, "fixed_price": True,
+                  "index_gain": round(index_gain, 1) if index_gain is not None else None,
+                  "detail": " · ".join(filter(None, [f"기대 비용 = 매물 기댓값 {grade['cost']:g}억 (스타포스·추옵·주문서 없음)", set_note])),
+                  "set_change": set_note, "rank": ACCESSORY_TIERS.index(PITCHED) * 10 + number}
+        if not same:
+            action["price_item"] = {"name": target, "part": "엠블렘", "slot": row["slot"], "level": level}
+        actions.append(action)
+    return actions
+
+
 ARMOR_TIERS = ("루타비스", "앱솔랩스", "아케인셰이드", "에테르넬")   # 방어구 계열 순서 (상위 교체 후보는 지금보다 뒤 계열)
 # 교체 우선 구간: 이 계열 아이템에 상위 교체가 있으면 강화(스타포스·잠재·추옵)와 같은 아이템 매물 대신 교체만 추천합니다.
 # 방어구 루타비스·앱솔랩스는 에테르넬로만 바꾸고, 앱솔랩스는 같은 아이템 매물도 추천하지 않습니다.
@@ -1189,7 +1242,7 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
     """진단 행마다 축별 강화 행동(row["spec_up"], 효율 내림차순)을 붙이고 전체 상위 행동을 돌려줍니다.
     items 는 진단한 아이템 전체(예비 특수 반지 포함)입니다.
     무기류·특수 장비·놀장·이벤트 반지(exclude_names)는 제외하고, 도전자의 장비와 슈페리얼(타일런트)은 강화 없이 교체만 추천합니다.
-    무기는 소울 증폭만 봅니다(weapon 이 있을 때)."""
+    무기는 소울 증폭만, 엠블렘은 미트라의 분노 교체만 봅니다(weapon 이 있을 때)."""
     from app.calculator import max_starforce  # 순환 import 방지
 
     by_slot = {item.get("item_equipment_slot"): item for item in items}
@@ -1236,6 +1289,9 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
             if item and weapon is not None and row["slot"] == "무기" and not any(k in row["name"] for k in exclude_names):
                 action = soul_action(item, row["level"], context, weapon, char_level, damage_total)
                 row["spec_up"] = [finish(action)] if action else []
+                count += len(row["spec_up"])
+            elif item and row["slot"] == "엠블렘" and not any(k in row["name"] for k in exclude_names):
+                row["spec_up"] = [finish(a) for a in emblem_actions(row, item, items, context, weapon, standard, class_name, main_stat, char_level)]
                 count += len(row["spec_up"])
             continue
         level, part, slot, name = row["level"], row["part"], row["slot"], row["name"]

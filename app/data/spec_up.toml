@@ -136,6 +136,28 @@ armor = { attack = 6, main = 3 }
 accessory = { attack = 6, main = 3 }
 scroll_cost = { armor = 85, accessory = 85 }
 
+# 엠블렘 → 미트라의 분노(칠흑) 매물 등급 (관리자 입력, 2026-12-09). pot·eddy = 세 줄 합계(ied 방무 %, attack 공/마 %), cost = 기댓값(억).
+# 스타포스·추옵·주문서가 없는 부위라 기대 비용은 cost 그대로입니다 (노작 시세·큐브 계산을 더하지 않음)
+[[listing.emblem_grades]]
+pot = { ied = 40, attack = 18 }
+eddy = { attack = 15 }
+cost = 250
+
+[[listing.emblem_grades]]
+pot = { attack = 30 }
+eddy = { attack = 21 }
+cost = 550
+
+[[listing.emblem_grades]]
+pot = { attack = 33 }
+eddy = { attack = 30 }
+cost = 2500
+
+[[listing.emblem_grades]]
+pot = { attack = 36 }
+eddy = { attack = 33 }
+cost = 8500
+
 # ── 시드링 (리스트레인트 링 · 컨티뉴어스 링) ──
 # 레벨별 효과 출처: 나무위키 「특수 스킬 반지」 (2026-11-05 확인).
 # 리스트레인트: 극딜에 맞춰 켜지는 구간 버프(실제 사용 간격은 쿨감에 따라 120초보다 짧음). 가치 = 구간 딜 비중(burst_share) × 구간 안 공/마 상대 증가.

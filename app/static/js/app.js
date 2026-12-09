@@ -358,7 +358,8 @@ document.addEventListener('alpine:init', () => {
                     const clean = Math.round(this.specUpPrice(priced) * 1e8);
                     return clean + this.starforceCost(level, clean, 0, action.target_star);
                 };
-                cost = action.price_items  // 서로 다른 아이템 묶음(광휘 반지 + 죽음의 맹세)은 아이템마다 노작 시세
+                cost = action.fixed_price ? action.listing_fixed  // 엠블렘: 매물 기댓값이 곧 비용 (노작·스타포스 없음)
+                    : action.price_items  // 서로 다른 아이템 묶음(광휘 반지 + 죽음의 맹세)은 아이템마다 노작 시세
                     ? action.price_items.reduce((sum, item) => sum + craft({ price_item: item }, item.level), 0) + action.listing_fixed
                     : craft(action, action.level) * (action.pieces || 1) + action.listing_fixed;
             }

@@ -49,6 +49,28 @@ class SpecUpTests(unittest.TestCase):
                     self.assertEqual((row["total_score"], row["score_ratio"]), (42, 80))
                     self.assertEqual(report["count"], 0)
 
+    def test_emblem_goes_to_mitra_at_the_fixed_expected_price(self):
+        from app.analyzer import evaluate_equipment
+        from app.spec_up import emblem_actions
+        job, context = "아크메이지(불,독)", reference_context("아크메이지(불,독)", "int")
+        weapon = WeaponContext(context)
+
+        def found(name, level, pot):
+            emblem = {"item_equipment_part": "엠블렘", "item_equipment_slot": "엠블렘", "item_name": name,
+                      "item_base_option": {"base_equipment_level": level}, "potential_option_grade": "레전드리",
+                      **{f"potential_option_{n}": f"마력 +{pot}%" for n in (1, 2, 3)}}
+            row = evaluate_equipment([emblem], job, 285, profile={"context": context, "weapon": weapon})[0]
+            return emblem_actions(row, emblem, [emblem], context, weapon, None, job, "int", 285)
+
+        # 다른 엠블렘 → 직업군의 미트라의 분노로 상위 교체 (칠흑 세트 +1). 비용은 등급의 기댓값 그대로, 스타포스 없음
+        upgrade = found("골드 메이플리프 엠블렘", 100, 3)
+        self.assertEqual([(a["axis"], a["price_item"]["name"], a["listing_fixed"], a["target_star"]) for a in upgrade],
+                         [("상위 교체", "미트라의 분노 : 마법사", cost * 1e8, 0) for cost in (250, 550, 2500, 8500)])
+        self.assertTrue(all(a["fixed_price"] and "칠흑" in a["set_change"] for a in upgrade))
+        # 이미 미트라면 같은 아이템의 더 좋은 등급만 (윗잠 마력 33% 는 3등급과 같아 에디가 있는 2등급부터 이득)
+        same = found("미트라의 분노 : 마법사", 200, 11)
+        self.assertTrue(same and all(a["axis"] == "매물 교체" and "price_item" not in a and not a["set_change"] for a in same))
+
     def test_symbol_levels_stop_at_saved_growth_and_count_main_stat(self):
         context = reference_context("나이트로드", "luk")
         symbol = lambda name, level, luk, growth: {"symbol_name": name, "symbol_level": level, "symbol_luk": str(luk), "symbol_growth_count": growth}
