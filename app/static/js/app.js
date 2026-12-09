@@ -516,6 +516,16 @@ document.addEventListener('alpine:init', () => {
             return true;
         },
 
+        // 요약 모달의 줄: 카드마다 아이콘·이름·강화(교체) 내용만. 여러 칸을 한꺼번에 바꾸는 추천은 칸마다 한 줄
+        specUpPlanRows(actions) {
+            return actions.flatMap(action => {
+                const text = (action.parts || [action]).map(part => (part.axis + ' ' + (this.specActionLabel(part) || '')).trim()).join(' · ');
+                return action.swaps?.length > 1
+                    ? action.swaps.map(swap => ({ icon: swap.icon || action.item.icon, name: swap.to, text }))
+                    : [{ icon: action.icon || action.item.icon, name: this.specTarget(action) || action.item.name, text }];
+            });
+        },
+
         // 한 아이템의 추천 여러 개를 카드 하나로: 비용은 합, 최종뎀은 곱, 주스탯% 환산은 합. 카드의 줄·시세 입력은 parts 로 그립니다.
         mergeParts(parts, unit = this.report?.spec_up?.unit || 1e10) {
             if (parts.length === 1) return parts[0];

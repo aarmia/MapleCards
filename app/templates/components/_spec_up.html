@@ -1,7 +1,7 @@
 <!-- 스펙업 추천: 강화 행동을 기대 비용 100억 메소당 주스탯% 높은 순으로 (app/spec_up.py, app.js specUpActions) -->
 <!-- 추천 목록은 리포트·시세가 바뀔 때만 한 번 계산해 specActions 에 둡니다 (화면을 그릴 때마다 다시 계산하지 않음) -->
 <!-- planned(예산 계획 여부)도 목록과 같은 순간에 바꿉니다: 따로 읽으면 예산을 넣는 순간 전체 카드를 한 번 그렸다가 줄입니다 -->
-<div class="space-y-3" x-data="{ specActions: [], planned: false }" x-effect="specActions = specUpVisibleActions(); planned = !!specUpBudgetMeso()">
+<div class="space-y-3" x-data="{ specActions: [], planned: false, planOpen: false }" x-effect="specActions = specUpVisibleActions(); planned = !!specUpBudgetMeso()">
     <div x-data="{ introMore: false }" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm">
         <h3 class="font-black text-slate-800">스펙업 추천
             <span x-show="window.MECULATOR_PRICING?.as_of" class="ml-1 text-[11px] font-bold text-slate-400"
@@ -31,8 +31,12 @@
             <span>억</span>
             <span class="font-medium text-slate-400 break-keep">넣으면 효율이 높은 순서로, 이 메소 안에서 할 수 있는 강화만 담아 보여줍니다</span>
         </label>
-        <p x-show="planned && specActions.length" class="mt-2 text-sm font-black text-emerald-700 bg-emerald-50 rounded-lg p-3 break-keep"
-           x-text="'추천 ' + specActions.length + '개 · 기대 비용 ' + formatMeso(specUpPlan(specActions).cost) + ' (남는 메소 ' + formatMeso(Math.max(0, (specUpBudgetMeso() || 0) - specUpPlan(specActions).cost)) + ') · 최종뎀 약 +' + specUpPlan(specActions).final_damage.toFixed(2) + '%'"></p>
+        <div x-show="planned && specActions.length" class="mt-2 flex items-center gap-2 bg-emerald-50 rounded-lg p-3">
+            <p class="flex-1 text-sm font-black text-emerald-700 break-keep"
+               x-text="'추천 ' + specActions.length + '개 · 기대 비용 ' + formatMeso(specUpPlan(specActions).cost) + ' (남는 메소 ' + formatMeso(Math.max(0, (specUpBudgetMeso() || 0) - specUpPlan(specActions).cost)) + ') · 최종뎀 약 +' + specUpPlan(specActions).final_damage.toFixed(2) + '%'"></p>
+            <button type="button" @click="planOpen = true"
+                    class="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-black text-white hover:bg-emerald-700">요약 보기</button>
+        </div>
         <p x-show="planned && specActions.length" class="mt-1 text-[11px] font-medium text-slate-400 break-keep">
             기대 비용은 평균이라 스타포스·잠재·추가옵션은 실제로 더 들 수 있습니다. 최종뎀 합계는 추천별 증가율을 곱한 근사입니다.</p>
         <details class="mt-3 text-xs text-slate-600">
@@ -209,4 +213,37 @@
     <button type="button" x-show="!planned && specActions.length > (report?.spec_up?.limit || 5)" @click="specUpExpanded = !specUpExpanded"
             class="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50"
             x-text="specUpExpanded ? '접기' : '전체 ' + Math.min(specActions.length, report?.spec_up?.max || 50) + '개 보기'"></button>
+    <!-- 예산 계획 요약: 카드 목록을 아이콘·이름·강화(교체) 내용만으로 한눈에.
+         body 로 옮겨 그립니다: 위쪽 요소에 애니메이션 변형이 있어 그 안에서는 fixed 가 화면이 아니라 그 요소 기준이 됩니다 -->
+    <template x-teleport="body">
+    <div x-show="planOpen" x-cloak @keydown.escape.window="planOpen = false" class="fixed inset-0 z-[120] flex items-center justify-center p-4">
+        <div @click="planOpen = false" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
+        <div role="dialog" aria-modal="true" aria-label="예산 계획 요약"
+             class="relative bg-white rounded-3xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-lg font-black text-slate-800 tracking-tight">예산 계획 요약</h2>
+                    <p class="text-[11px] font-bold text-slate-400 break-keep"
+                       x-text="'기대 비용 ' + formatMeso(specUpPlan(specActions).cost) + ' · 최종뎀 약 +' + specUpPlan(specActions).final_damage.toFixed(2) + '%'"></p>
+                </div>
+                <button type="button" @click="planOpen = false" aria-label="닫기" class="p-2 text-slate-400 hover:text-slate-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <ul class="overflow-y-auto divide-y divide-slate-100">
+                <template x-for="(row, index) in (planOpen ? specUpPlanRows(specActions) : [])" :key="index">
+                    <li class="flex items-center gap-3 px-5 py-2.5">
+                        <div class="p-0.5 rounded-lg border border-slate-200 bg-slate-50 shrink-0">
+                            <img :src="row.icon" class="w-8 h-8 object-contain" alt="">
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-sm font-black text-slate-800 leading-tight break-keep" x-text="row.name"></p>
+                            <p class="text-[12px] font-bold text-slate-500 leading-snug break-keep" x-text="row.text"></p>
+                        </div>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </div>
+    </template>
 </div>

@@ -203,6 +203,8 @@ assert.ok(Math.abs(cards[0].final_damage - 100 * (1.09 * 1.01 * 1.05 - 1)) < 1e-
 app.specUpFrozen = cards;
 assert.ok(Math.abs(app.specUpVisibleActions()[0].cost - cards[0].cost) < 1e-3);
 app.specUpFrozen = null;
+assert.equal(JSON.stringify(app.specUpPlanRows(cards).map(row => [row.name, row.text])),
+    JSON.stringify([['처음 보는 반지', '윗잠재 · 스타포스 17→19성'], ['B', '에디셔널']]));  // 요약 모달의 줄
 console.log('budget plan merges one item into one card: OK');
 
 // 강화를 먼저 담았더라도, 그 강화를 버리고 교체하는 쪽이 순비용 대비 더 좋으면 교체로 바꾸고 강화 비용은 돌려받습니다
