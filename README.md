@@ -130,10 +130,14 @@ uv.lock                     # 잠금 파일 (모든 플랫폼 공용)
 
 ## 🛡 운영 설정
 
-워커 프로세스 **1개**를 전제로 합니다. 동시 진단 제한, 대기열, 진행 상태가 모두 프로세스 메모리에 있어 워커가 여러 개면 상태 조회가 어긋나고 제한이 워커 수만큼 늘어납니다. Render Start Command 권장값:
+워커 수는 **CPU 수**에 맞춥니다(1 CPU면 `-w 1`). 분석은 CPU 계산이라 워커 하나가 한 번에 하나씩 처리하고(1건 약 0.5초), 스레드로 넘겨 그동안에도 페이지·진행 상태 조회는 응답합니다. CPU 보다 워커를 늘려도 처리량은 늘지 않습니다.
+
+동시 진단 제한, 대기열, 진행 상태, IP 제한은 워커마다 프로세스 메모리에 따로 있습니다. 워커가 여러 개면 제한이 워커 수만큼 느슨해지고, 진행 상태 조회가 다른 워커로 가면 `unknown` 이 나와 진행 표시가 덜 갱신됩니다(진단 결과에는 영향 없음). Render Start Command (1 CPU 기준):
 ```bash
 gunicorn -w 1 -k uvicorn.workers.UvicornWorker app.main:app --timeout 120 --graceful-timeout 30 --max-requests 20000 --max-requests-jitter 2000
 ```
+Python 버전은 저장소 루트의 `.python-version`(3.12, CI 와 같은 버전)으로 고정합니다. Render 대시보드에 `PYTHON_VERSION` 환경 변수가 있으면 그 값이 우선합니다.
+
 진행 상태 폴링 1건도 요청 1건으로 세므로 `--max-requests`는 넉넉히 둡니다. 환경 변수:
 
 | 변수 | 기본값 | 설명 |

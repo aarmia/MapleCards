@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -91,6 +92,25 @@ class MainEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(event.extras_failed, {"symbol": "NEXON_TIMEOUT"})
         self.assertEqual(event.response_bytes, len(response.content))
         self.assertNotIn("테스트", json.dumps(event.__dict__, default=str, ensure_ascii=False))
+
+    async def test_status_is_served_while_the_analysis_runs(self):
+        analysing, finish = threading.Event(), threading.Event()
+
+        def slow_report(*_args, **_kwargs):
+            analysing.set()
+            finish.wait(2)  # 분석이 이벤트 루프를 붙잡으면 아래 상태 조회는 분석이 끝난 뒤에야 처리됩니다
+            return {"class": "레테", "level": 285, "results": []}
+
+        with patch("app.main.nexon_api", FakeNexonAPI()), patch("app.main.build_report", slow_report), self.assertLogs("app.main"):
+            async with client() as c:
+                diagnosis = asyncio.create_task(c.get("/check-items/테스트?request_id=req-2"))
+                await asyncio.to_thread(analysing.wait, 2)
+                status = await c.get("/request-status/req-2")
+                finish.set()
+                response = await diagnosis
+
+        self.assertEqual(status.json()["stage"], "analysis")
+        self.assertEqual(response.status_code, 200)
 
     async def test_root_page_embeds_grade_cutoffs(self):
         async with client() as c:
