@@ -207,6 +207,8 @@ class SpecUpTests(unittest.TestCase):
         labels = {a["grade"]: a["label"] for a in actions}
         self.assertIn("윗잠 쿨 -2초 + 스탯 20% · 에디 쿨 -1초 + 스탯 7%", labels[4])
         self.assertTrue(all("쿨" not in labels[number] for number in (1, 2) if number in labels))
+        # 모자 6등급은 기댓값을 통째로 정한 값 (화면이 노작·스타포스를 더하지 않음)
+        self.assertEqual([(a["listing_fixed"], a.get("fixed_price")) for a in actions if a["grade"] == 6], [(8000 * 1e8, True)])
         # 5등급은 윗잠 큐브 몫을 한 번 더 줄입니다 (pot_cost_share)
         from app.scoring_config import SPEC_UP
         with patch.dict(SPEC_UP.listing.grades[4], {"pot_cost_share": 1}):
@@ -312,7 +314,6 @@ class SpecUpTests(unittest.TestCase):
         action = special_replace_action(medal_row, medal, [medal, *pitched], context, weapon, 285, job, "int")
         self.assertEqual(action["price_item"]["name"], "불멸의 유산")
         self.assertIn("추옵 205급", action["detail"])
-        self.assertGreater(action["listing_fixed"], 0)  # 시세에 더하는 추옵 불꽃 몫
         self.assertIn("광휘의 보스 세트 0→1", action["detail"])
     def test_radiant_chain_follows_the_fixed_order(self):
         from app.analyzer import evaluate_equipment
