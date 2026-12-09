@@ -165,6 +165,11 @@
                         </div>
                     </div>
                 </template>
+                </div>
+                </template>
+                <!-- 시세 입력은 묶인 추천의 순서와 상관없이 항상 수치 상자들 뒤에 -->
+                <template x-for="(part, partIndex) in (action.parts || [action])" :key="partIndex">
+                <div class="contents">
                 <template x-if="part.material">
                     <div class="col-span-2 rounded-lg bg-amber-50 border border-amber-100 px-2.5 py-2">
                         <label class="flex items-center gap-2">

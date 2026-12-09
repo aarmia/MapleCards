@@ -528,8 +528,11 @@ document.addEventListener('alpine:init', () => {
         },
 
         // 한 아이템의 추천 여러 개를 카드 하나로: 비용은 합, 최종뎀은 곱, 주스탯% 환산은 합. 카드의 줄·시세 입력은 parts 로 그립니다.
+        // 줄 순서는 뽑힌 순서가 아니라 종류 순서로 고정합니다 (카드마다 같은 모양): 교체 → 스타포스 → 윗잠재 → 에디셔널 → 추가옵션 → 그 외
         mergeParts(parts, unit = this.report?.spec_up?.unit || 1e10) {
             if (parts.length === 1) return parts[0];
+            const order = part => (['매물 교체', '상위 교체', '스타포스', '윗잠재', '에디셔널', '추가옵션'].indexOf(part.axis) + 7) % 7;
+            parts = [...parts].sort((a, b) => order(a) - order(b));
             const cost = parts.reduce((sum, part) => sum + part.cost, 0), gain = parts.reduce((sum, part) => sum + part.gain, 0);
             const final_damage = 100 * (parts.reduce((rate, part) => rate * (1 + part.final_damage / 100), 1) - 1);
             const indexed = parts.filter(part => part.index_gain != null);
