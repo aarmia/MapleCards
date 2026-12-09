@@ -488,8 +488,10 @@ def special_replace_action(row: dict, item: dict, items: list, context: StatCont
                            class_name: str, main_stat: str) -> dict | None:
     """특수 부위 최상 아이템으로 교체 (비용 = 그 아이템 시세, 화면에서 입력):
     뱃지 → 창세의 뱃지 (뱃지 옵션 = 부위 최상 + 칠흑 세트 +1),
-    훈장 → 불멸의 유산 (기본 옵션 + 추옵 medal_add 급, 1단계 하나 + 광휘 세트 +1). 훈장은 광휘 순서(radiant_chain_actions)의 첫 단계로만 씁니다."""
+    훈장 → 불멸의 유산 (기본 옵션 + 추옵 medal_add 급, 1단계 하나 + 광휘 세트 +1). 추옵을 그 급수까지 돌리는 불꽃 기댓값 × radiant_flame_cost_share 를
+    시세에 더합니다. 훈장은 광휘 순서(radiant_chain_actions)의 첫 단계로만 씁니다."""
     part, name = row.get("part"), item.get("item_name") or ""
+    craft = 0.0
     if weapon is None or final_damage_per_pct(context) <= 0:
         return None
     if part == "뱃지" and name != GENESIS_BADGE:
@@ -499,7 +501,11 @@ def special_replace_action(row: dict, item: dict, items: list, context: StatCont
         entry, flame = CATALOG_ITEMS[IMMORTAL_MEDAL], SPEC_UP.listing.medal_add
         target, level = IMMORTAL_MEDAL, entry["level"]
         target_value = fixed_option_pct(entry.get("base") or {}, weapon, class_name, main_stat, char_level, False) + flame * context.pct_per_flat
-        note = f"기본 옵션 + 추옵 {flame:g}급"
+        chance = sum(p for value, p in flame_distribution(level, class_name, main_stat, context).items() if value >= flame - 1e-9)
+        if chance <= 0:
+            return None
+        craft = SPEC_UP.flame.cost * EOK / chance * SPEC_UP.listing.radiant_flame_cost_share
+        note = f"기본 옵션 + 추옵 {flame:g}급 (불꽃 기댓값 × 1/{round(1 / SPEC_UP.listing.radiant_flame_cost_share)} = {craft / EOK:.1f}억)"
     else:
         return None
     after = [{**other, "item_name": target} if other is item else other for other in items]
@@ -510,9 +516,9 @@ def special_replace_action(row: dict, item: dict, items: list, context: StatCont
         return None
     set_text = ", ".join(f"{set_name} {old}→{new}" for set_name, (old, new) in sorted(changes.items()))
     return {"axis": UPGRADE_AXIS, "label": to_replace(target), "final_damage": gain * final_damage_per_pct(context), "gain": gain,
-            "model": "listing_linear", "level": level, "pieces": 1, "star": 0, "target_star": 0, "listing_fixed": 0.0, "rank": 30,
+            "model": "listing_linear", "level": level, "pieces": 1, "star": 0, "target_star": 0, "listing_fixed": craft, "rank": 30,
             "price_item": {"name": target, "part": part, "slot": row.get("slot"), "level": level},
-            "detail": f"{note} + 세트 {set_text} ({set_value:+.1f}%p) · 비용 = {target} 시세 (교환 불가라 직접 입력)",
+            "detail": f"{note} + 세트 {set_text} ({set_value:+.1f}%p) · 비용 = {target} 시세 (교환 불가라 직접 입력)" + (" + 추옵 불꽃" if craft else ""),
             "set_change": f"세트 {set_text} ({set_value:+.1f}%p)" if set_text else ""}
 
 
@@ -952,7 +958,20 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
         level, part, slot, slots = piece["level"], piece["part"], piece["slot"], piece["slots"]
         column = 0 if level >= 250 else 1
         star_option = starforce_option(level, grade["star"], main_stat, context.sub_names, part)
-        pot, eddy = grade["pot"][column], grade["eddy"][column]
+        # 모자·장갑 3~6등급은 전용 줄(쿨타임 감소·크리티컬 데미지) + 주스탯% 가 목표 (spec_up.toml part_grades). 줄 환산값은 캐릭터마다 다릅니다
+        special = {} if target.get("radiant") else (config["part_grades"].get(part) or {}).get(str(number)) or {}
+
+        def side(key, ctx):  # (목표 환산 %p, 문구)
+            spec = special.get(key)
+            if not spec or ctx is None:
+                return grade[key][column], f"{grade[key][column]:g}%"
+            stat = spec.get("stat", [0, 0])[column]
+            lines = sum(round((convert_line(line, ctx, char_level) or (0.0, ""))[0], 2) for line in spec.get("lines", []))
+            return lines + stat, " + ".join(filter(None, [spec.get("label"), f"{'스탯 ' if spec.get('label') else ''}{stat:g}%" if stat else ""]))
+
+        (pot, pot_text), (eddy, eddy_text) = side("pot", context), side("eddy", context)
+        std_ctx = (standard or {}).get("context")
+        std_extra = side("pot", std_ctx)[0] + side("eddy", std_ctx)[0] - pot - eddy   # 표준 캐릭터 환산과의 차이 (지수 계산용)
         pot_cost, eddy_cost = reach_cost("potential", part, level, pot), reach_cost("additional", part, level, eddy)
         if star_option is None or pot_cost is None or eddy_cost is None:
             return None
@@ -980,7 +999,7 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
             cost += SPEC_UP.flame.cost * EOK / chance * flame_share
         if discounted(piece):
             cost *= config.radiant_craft_share
-        return star_option, pot, eddy, scroll, add, cost, f"주문서 {slots}회 × {slot_cost:g}억"
+        return star_option, pot, eddy, scroll, add, cost, f"주문서 {slots}회 × {slot_cost:g}억", std_extra, f"윗잠 {pot_text} · 에디 {eddy_text}"
 
     def discounted(piece):  # 광휘 4종: 큐브·불꽃·주문서 몫 × radiant_craft_share
         return bool(target.get("radiant")) and piece.get("name") in config.radiant_followup_items
@@ -997,8 +1016,9 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
 
         def value(kind, ctx):
             return target["set"][kind] + sum(piece["fixed"][kind] + pct(star, ctx) + pot + eddy + pct(scroll, ctx)
+                                             + (std_extra if kind == "std" else 0.0)
                                              + (add * ctx.pct_per_flat if add is not None else 0.0)
-                                             for piece, (star, pot, eddy, scroll, add, _, _) in zip(target["pieces"], states))
+                                             for piece, (star, pot, eddy, scroll, add, _, _, std_extra, _) in zip(target["pieces"], states))
         gain = value("own", context) - current
         if gain <= 0.05:
             continue
@@ -1007,8 +1027,11 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
             index_gain = value("std", standard["context"]) - std_row["total_score"]
             if target.get("index_gate", True) and index_gain < standard["total"] * config.min_index_gain_pct / 100:
                 continue
-        _, pot, eddy, _, add, _, _ = states[0]
-        spec = f"{grade['star']}성 · 윗잠 {pot:g}% · 에디 {eddy:g}%" + (f" · 추옵 {add}급" if add is not None else "")
+        _, pot, eddy, _, add, _, _, _, text = states[0]
+        if len(states) > 1:  # 묶음은 부위마다 목표가 달라(모자·장갑 전용) 공통 등급 값으로 적습니다
+            column = 0 if target["pieces"][0]["level"] >= 250 else 1
+            text = f"윗잠 {grade['pot'][column]:g}% · 에디 {grade['eddy'][column]:g}%"
+        spec = f"{grade['star']}성 · {text}" + (f" · 추옵 {add}급" if add is not None else "")
         grade_spec = spec
         if target.get("title") or target["names"]:
             spec = f"{target.get('title') or ' + '.join(target['names'])} · {spec}"

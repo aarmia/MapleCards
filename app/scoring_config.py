@@ -317,7 +317,7 @@ def load_spec_up(path: Path = DATA_DIR / "spec_up.toml") -> Section:
         "flame": {"cost": NUMBER, "first_step": NUMBER, "step": NUMBER, "tiers": list, "tier_odds": list, "boss_bonus": NUMBER,
                   "lines": NUMBER, "options": list},
         "seed_ring": {"restraint": dict, "continuous": dict, "upgrade": dict, "materials": dict, "burst_share": dict},
-        "listing": {"grades": list, "radiant_grades": list, "emblem_grades": list, "cube_cost_share": NUMBER, "flame_cost_share": NUMBER,
+        "listing": {"grades": list, "radiant_grades": list, "emblem_grades": list, "part_grades": dict, "cube_cost_share": NUMBER, "flame_cost_share": NUMBER,
                     "radiant_flame_cost_share": NUMBER, "radiant_star_cap": NUMBER, "min_index_gain_pct": NUMBER, "grade_cap": dict,
                     "eternal_bundle_sets": list, "heart_scroll": list, "heart_scroll_cost": list,
                     "final_items": list, "radiant_order": list, "radiant_followup_items": list, "radiant_craft_share": NUMBER, "radiant_grade2_from": NUMBER, "radiant_needs_pitched": NUMBER, "medal_add": NUMBER},
@@ -341,6 +341,12 @@ def load_spec_up(path: Path = DATA_DIR / "spec_up.toml") -> Section:
     for index, grade in enumerate(data["listing"]["emblem_grades"], 1):
         if not all(isinstance((grade.get(k) or {}).get("attack"), NUMBER) for k in ("pot", "eddy")) or not isinstance(grade.get("cost"), NUMBER):
             raise ConfigError(f"{path.name}: listing.emblem_grades[{index}] 에는 pot.attack · eddy.attack · cost 가 필요합니다")
+    for part, table in data["listing"]["part_grades"].items():
+        for number, spec in table.items():
+            sides = [spec.get(k) for k in ("pot", "eddy") if k in spec]
+            if not number.isdigit() or not sides or not all(isinstance(side.get("lines", []), list) and len(side.get("stat", [0, 0])) == 2
+                                                           and ("label" in side) == bool(side.get("lines")) for side in sides):
+                raise ConfigError(f"{path.name}: listing.part_grades.{part}.{number} 의 pot·eddy 는 lines(+label) 와 stat [250제, 200제 이하] 여야 합니다")
     ring = data["seed_ring"]
     if not all(isinstance(v, list) and len(v) == 2 and 0 < v[0] <= v[1] < 100 for v in ring["burst_share"].values()) \
             or "default" not in ring["burst_share"] or not 0 < ring["continuous"].get("uptime", 0) <= 1:
