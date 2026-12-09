@@ -31,5 +31,9 @@ jobs:
       - name: Test (unittest)
         run: uv run python -m unittest discover -s tests -t . -v
 
+      # 비용·추천 순서는 화면(app.js)이 계산합니다. 설정은 위에서 만든 .venv 의 Python 으로 읽습니다.
+      - name: Test (frontend pricing, node)
+        run: node tests/spec_up_ui.cjs
+
       - name: Verify requirements.txt matches uv.lock
         run: uv export --format requirements-txt --no-dev --no-hashes --quiet | diff -u requirements.txt -
