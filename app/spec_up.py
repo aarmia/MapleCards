@@ -587,22 +587,27 @@ def listing_actions(row: dict, item: dict, context: StatContext, class_name: str
                  # 같은 아이템: 그대로인 몫(기본 옵션·익셉셔널)은 지금 행의 값
                  "fixed": {"own": _fixed_of(row.get("detail") or {}), "std": _fixed_of(std_row["detail"]) if std_row else None}}
     path, tier, group = item_tier(item.get("item_name") or "", slot)
-    no_listing = item.get("item_name") in LOWER_HEARTS or (path == "armor" and ARMOR_TIERS[tier] in NO_LISTING_ARMOR)
+    # 타일런트(슈페리얼)는 15성이 한계라 같은 아이템 매물 없이 상위 교체만: 방어구는 도전자의 장비처럼 직업군 에테르넬로, 벨트는 보스 장신구처럼 칠흑으로
+    superior = SCORING.special_items.superior_keyword in (item.get("item_name") or "")
+    no_listing = superior or item.get("item_name") in LOWER_HEARTS or (path == "armor" and ARMOR_TIERS[tier] in NO_LISTING_ARMOR)
     targets = [] if no_listing else [{
         "axis": LISTING_AXIS, "names": [], "pieces": [same_item], "set": {"own": 0.0, "std": 0.0}, "set_text": "",
         "max_grade": SPEC_UP.listing.grade_cap.get(group), "rank": tier, "radiant": group == RADIANT}]
-    challenger_job = job_group(class_name) if CHALLENGER in (item.get("item_name") or "") and slot in ARMOR_SLOTS else None
+    challenger_job = job_group(class_name) if (superior or CHALLENGER in (item.get("item_name") or "")) and slot in ARMOR_SLOTS else None
     if weapon is not None and items is not None and challenger_job:
         # 도전자의 방어구: 직업이 이름에 없으니 직업으로 직업군을 정해 에테르넬로 (루타비스처럼 에테르넬만)
         targets += _upgrade_targets(item, part, slot, f"{CHALLENGER}({challenger_job})", "루타비스", items, context, weapon, standard,
                                     class_name, main_stat, char_level, count_sets, membership)
+    elif weapon is not None and items is not None and superior:
+        targets += _accessory_targets(item, part, slot, "accessory", ACCESSORY_TIERS.index(BOSS), items, context, weapon, standard,
+                                      class_name, main_stat, char_level)
     elif weapon is not None and items is not None and path:
         if path == "armor" and slot in ARMOR_SLOTS:
             targets += _upgrade_targets(item, part, slot, group, ARMOR_TIERS[tier], items, context, weapon, standard, class_name, main_stat,
                                         char_level, count_sets, membership)
         elif path in ("accessory", "heart"):
             targets += _accessory_targets(item, part, slot, path, tier, items, context, weapon, standard, class_name, main_stat, char_level)
-    replace_first = (bool(challenger_job) or (path == "armor" and ARMOR_TIERS[tier] in REPLACE_FIRST_ARMOR)
+    replace_first = (bool(challenger_job) or superior or (path == "armor" and ARMOR_TIERS[tier] in REPLACE_FIRST_ARMOR)
                      or (path == "accessory" and group in (BOSS, DAWN)))
     actions = []
     for target in targets:
@@ -1183,7 +1188,7 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
                    exclude_names=(), damage_total: float = 0.0, weapon: WeaponContext | None = None, standard: dict | None = None) -> dict:
     """진단 행마다 축별 강화 행동(row["spec_up"], 효율 내림차순)을 붙이고 전체 상위 행동을 돌려줍니다.
     items 는 진단한 아이템 전체(예비 특수 반지 포함)입니다.
-    도전자의 장비·무기류·특수 장비·놀장·이벤트 반지(exclude_names)는 제외하고, 슈페리얼은 스타포스를 빼고 계산합니다.
+    도전자의 장비·무기류·특수 장비·놀장·이벤트 반지(exclude_names)는 제외하고, 슈페리얼(타일런트)은 스타포스 없이 상위 교체를 우선합니다.
     무기는 소울 증폭만 봅니다(weapon 이 있을 때)."""
     from app.calculator import max_starforce  # 순환 import 방지
 
@@ -1242,8 +1247,7 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
         benchmarks = (row.get("scoring_basis") or {}).get("benchmarks") or {}
         for kind, key in (("potential", "pot"), ("additional", "pot_additional")):
             actions += potential_actions(item, kind, part, level, context, char_level, benchmarks.get(key), cube_memo)
-        if not superior:
-            actions += listing_actions(row, item, context, class_name, main_stat, char_level, cube_memo, standard, weapon, items)
+        actions += listing_actions(row, item, context, class_name, main_stat, char_level, cube_memo, standard, weapon, items)
         if "add" in (row.get("detail") or {}) and item.get("item_add_option"):
             floor = next(entry[0] for entry in SCORING.add_option.flame.bands if level >= entry[0])
             if floor not in flame_memo:

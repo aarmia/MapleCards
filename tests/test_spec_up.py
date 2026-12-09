@@ -217,6 +217,12 @@ class SpecUpTests(unittest.TestCase):
         _, challenger = actions(item("모자", "모자", "도전자의 모자", 140))
         self.assertEqual({a["price_item"]["name"] for a in challenger if a["axis"] == "상위 교체"}, {"에테르넬 메이지햇"})
         self.assertTrue(all(a.get("replace_first") for a in challenger if a["axis"] == "상위 교체"))
+        # 타일런트(슈페리얼): 같은 아이템 매물 없이 방어구는 직업군 에테르넬, 벨트는 칠흑(몽환의 벨트)으로. 교체 우선
+        for tyrant, target in ((item("망토", "망토", "타일런트 헤르메스 케이프", 150), "에테르넬 메이지케이프"),
+                               (item("벨트", "벨트", "타일런트 헤르메스 벨트", 150), "몽환의 벨트")):
+            _, found = actions(tyrant)
+            self.assertEqual({(a["axis"], a["price_item"]["name"]) for a in found}, {("상위 교체", target)})
+            self.assertTrue(all(a.get("replace_first") for a in found))
         # 여명 장신구 → 칠흑 교체는 교체 우선, 행에는 교체만 남습니다 (스타포스·큐브 등은 replace_first_only 가 뺌)
         from app.spec_up import replace_first_only
         _, dawn = actions(item("펜던트", "펜던트", "데이브레이크 펜던트", 140))
