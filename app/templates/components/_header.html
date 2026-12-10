@@ -19,6 +19,17 @@
             </button>
         </div>
 
+        <!-- 즐겨찾기: 누르면 바로 검진, ✕ 로 삭제. 이 브라우저에만 저장됩니다 (app.js toggleFavorite) -->
+        <div x-cloak x-show="favorites.length" class="mt-2 flex flex-wrap items-center gap-1.5" :class="report ? '' : 'justify-center'">
+            <template x-for="name in favorites" :key="name">
+                <span class="inline-flex items-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700">
+                    <button type="button" @click="nickname = name; fetchReport()" class="pl-3 pr-1 py-1.5 hover:text-blue-600"><span class="text-amber-400">★</span> <span x-text="name"></span></button>
+                    <button type="button" @click="toggleFavorite(name)" :aria-label="name + ' 즐겨찾기 삭제'" class="pl-1 pr-2.5 py-1.5 text-slate-400 hover:text-rose-500">✕</button>
+                </span>
+            </template>
+            <span class="text-[11px] font-bold text-slate-400" x-text="favorites.length + ' / 10'"></span>
+        </div>
+
         <div x-cloak x-show="loading" class="mt-4 rounded-2xl border border-blue-100 bg-white p-5 shadow-sm animate-fade-in">
             <div x-show="loadingStage === 'waiting'" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
                 <p class="text-xs font-black">서버가 혼잡하여 진단 순서를 기다리고 있습니다.</p>

@@ -18,6 +18,12 @@
                     <p class="font-black text-slate-800 text-lg leading-tight truncate" x-text="report?.character || ''"></p>
                     <p class="text-xs font-bold text-slate-500 truncate" x-text="report ? report.class + ' · Lv. ' + report.level : ''"></p>
                 </div>
+                <!-- 즐겨찾기: 닉네임만 이 브라우저에 저장합니다 (app.js toggleFavorite) -->
+                <button type="button" x-show="report" @click="toggleFavorite(report?.character)" aria-label="즐겨찾기"
+                        :aria-pressed="favorites.includes(report?.character)" :disabled="!favorites.includes(report?.character) && favorites.length >= 10"
+                        :title="favorites.includes(report?.character) ? '즐겨찾기 해제' : favorites.length >= 10 ? '즐겨찾기는 10개까지 저장됩니다' : '즐겨찾기에 추가'"
+                        class="shrink-0 p-2 text-xl leading-none disabled:opacity-30"
+                        :class="favorites.includes(report?.character) ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'">★</button>
                 <span class="text-[10px] font-bold text-slate-400 shrink-0" x-text="getTodayDate()"></span>
             </div>
             <div class="flex flex-col md:flex-row justify-between items-start gap-4 md:gap-6 md:mb-8">
@@ -54,7 +60,14 @@
             <div class="hidden md:grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 text-sm border-t border-slate-100 pt-4 md:pt-6">
                 <div class="flex flex-col gap-1 md:border-r md:border-slate-100 md:pr-4">
                     <span class="text-slate-400 font-bold uppercase text-[9px] tracking-wider">Patient</span>
-                    <span class="font-bold text-slate-700 truncate" x-text="report?.character || ''"></span>
+                    <span class="flex items-center gap-1 min-w-0">
+                        <span class="font-bold text-slate-700 truncate" x-text="report?.character || ''"></span>
+                        <button type="button" x-show="report" @click="toggleFavorite(report?.character)" aria-label="즐겨찾기"
+                                :aria-pressed="favorites.includes(report?.character)" :disabled="!favorites.includes(report?.character) && favorites.length >= 10"
+                                :title="favorites.includes(report?.character) ? '즐겨찾기 해제' : favorites.length >= 10 ? '즐겨찾기는 10개까지 저장됩니다' : '즐겨찾기에 추가'"
+                                class="shrink-0 px-1 text-xl leading-none disabled:opacity-30"
+                                :class="favorites.includes(report?.character) ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'">★</button>
+                    </span>
                 </div>
                 <div class="flex flex-col gap-1 md:border-r md:border-slate-100 md:pr-4">
                     <span class="text-slate-400 font-bold uppercase text-[9px] tracking-wider">Job Class</span>

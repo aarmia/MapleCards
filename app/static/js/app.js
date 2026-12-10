@@ -71,6 +71,7 @@ const CARD_CLASS = {
 document.addEventListener('alpine:init', () => {
     Alpine.data('meculatorApp', () => ({
         nickname: '',
+        favorites: [],  // 즐겨찾기한 닉네임. 이 브라우저(localStorage)에만 저장하고 서버로 보내지 않습니다
         report: null,
         loading: false,
         errorMessage: '',
@@ -850,7 +851,24 @@ document.addEventListener('alpine:init', () => {
             return lines;
         },
 
+        loadFavorites() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('favorites') || '[]');
+                this.favorites = Array.isArray(saved) ? saved.filter(name => typeof name === 'string' && name).slice(0, 10) : [];
+            } catch (e) { this.favorites = []; }
+        },
+
+        // 있으면 빼고 없으면 넣습니다. 10개가 차면 더 넣지 않습니다 (버튼도 꺼집니다).
+        toggleFavorite(name) {
+            if (!name) return;
+            const kept = this.favorites.filter(saved => saved !== name);
+            if (kept.length === this.favorites.length && kept.length < 10) kept.push(name);
+            this.favorites = kept;
+            try { localStorage.setItem('favorites', JSON.stringify(kept)); } catch (e) { /* 저장 불가(사생활 보호 모드 등) */ }
+        },
+
         init() {
+            this.loadFavorites();
             // 상세 시트는 휴대폰 뒤로가기로 닫힙니다. 열 때 기록을 하나 쌓고, 뒤로가기(popstate)에 닫습니다.
             window.addEventListener('popstate', () => { this.showDetail = false; });
             this.$watch('showDetail', open => { document.body.style.overflow = open ? 'hidden' : ''; });
