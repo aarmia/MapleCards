@@ -51,7 +51,8 @@ class SpecUpTests(unittest.TestCase):
 
     def test_symbol_levels_stop_at_saved_growth_and_count_main_stat(self):
         context = reference_context("나이트로드", "luk")
-        symbol = lambda name, level, luk, growth: {"symbol_name": name, "symbol_level": level, "symbol_luk": str(luk), "symbol_growth_count": growth}
+        def symbol(name, level, luk, growth):
+            return {"symbol_name": name, "symbol_level": level, "symbol_luk": str(luk), "symbol_growth_count": growth}
         actions = symbol_actions({"symbol": [
             symbol("아케인심볼 : 에스페라", 19, 2100, 9999),             # 아케인은 다루지 않음
             symbol("어센틱심볼 : 아르크스", 8, 1900, 736 + 909 + 1099),   # 성장치가 두 레벨만큼만 (세 번째는 1 모자람)
