@@ -444,6 +444,26 @@ class PotentialOptionTests(unittest.TestCase):
         self.assertAlmostEqual(sum(grades.values()), calculate_item_score(option, "섀도어", "luk", context), places=1)
 
 
+    def test_skill_lines_are_excluded_without_an_unsupported_warning(self):
+        unsupported_registry.reset()
+        item = {"item_equipment_part": "하의", "item_equipment_slot": "하의", "item_name": "테스트 하의",
+                "potential_option_1": "<쓸만한 하이퍼 바디> 스킬 사용 가능", "potential_option_2": "STR +9%",
+                "item_base_option": {"base_equipment_level": 200}}
+        collector = Counter()
+        result = evaluate_equipment([item], "히어로", 285, unsupported=collector)[0]
+        self.assertEqual(sum(collector.values()), 0)
+        self.assertIn({"category": "윗잠재", "option": "<쓸만한 하이퍼 바디> 스킬 사용 가능", "reason": "ignored"},
+                      result["scoring_basis"]["unrecognized_options"])
+
+    def test_noljang_star_axis_stays_within_its_benchmark(self):
+        # 135제 놀장 12성은 스타포스 만점(20성)보다 스탯이 높습니다. 만점은 놀장 최대 성과 비교해 큰 쪽이어야 합니다.
+        item = {"item_equipment_part": "어깨장식", "item_equipment_slot": "어깨장식", "item_name": "스칼렛 숄더", "starforce": "12",
+                "starforce_scroll_flag": "사용", "item_base_option": {"base_equipment_level": 135},
+                "item_etc_option": {"str": "111", "dex": "115", "attack_power": "81"}, "item_starforce_option": {}}
+        star = next(row for row in evaluate_equipment([item], "히어로", 285)[0]["scoring_basis"]["breakdown"] if row["key"] == "star")
+        self.assertGreater(star["value"], 0)
+        self.assertLess(star["value"], star["max"])
+
 
 class DemonAvengerStandardTests(unittest.TestCase):
     """데몬어벤져(주스탯 HP)의 메큘레이터 지수 기준과 에디셔널 만점"""
@@ -476,10 +496,14 @@ class OverallRankTests(unittest.TestCase):
 
     def test_weapon_ranks_and_achievement_cuts(self):
         self.assertEqual(self.rank(98, "데스티니 대거", 9), "ABSOLUTE")          # 97 이상은 무기와 관계없이
-        self.assertEqual(self.rank(60, "데스티니 대거", 9), "DESTINY+")          # 데스티니 9작
+        self.assertEqual(self.rank(79, "데스티니 대거", 9), "DESTINY+")          # 데스티니 9작 + 78 초과
         self.assertEqual(self.rank(90, "데스티니 대거", 9), "DESTINY+")          # 9작은 ELDER 보다 위
         self.assertEqual(self.rank(84, "데스티니 대거", 8), "ELDER")             # 83 이상이면 DESTINY 보다 ELDER
-        self.assertEqual(self.rank(60, "데스티니 대거", 8), "DESTINY")           # 데스티니 (9작 미만)
+        self.assertEqual(self.rank(79, "데스티니 대거", 8), "DESTINY")           # 데스티니 (9작 미만) + 78 초과
+        # 데스티니 무기도 78 이하면 달성률대로: 무기만으로 ASTRA(65 이상)보다 위에 놓이지 않습니다
+        self.assertEqual(self.rank(78, "데스티니 대거", 9), "ASTRA")
+        self.assertEqual(self.rank(60, "데스티니 대거", 9), "GENESIS")
+        self.assertEqual(self.rank(40, "데스티니 대거", 9), "EPIC")
         self.assertEqual(self.rank(84, "제네시스 대거"), "ELDER")                 # 83 이상
         self.assertEqual(self.rank(78.5, "제네시스 대거"), "DESTINY CHALLENGER")  # 78 초과 + 제네시스
         self.assertEqual(self.rank(78, "제네시스 대거"), "ASTRA")                 # 78 은 넘기지 않음, 65 이상

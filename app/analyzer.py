@@ -327,10 +327,16 @@ def evaluate_equipment(items, char_class, char_level, unsupported=None, main_sta
             star_bench = starforce_benchmark_option(item_req_level, main_stat, context.sub_names, part) or \
                 starforce_option(item_req_level, best_star, main_stat, context.sub_names, part)
             if star_bench:
-                source = noljang_option(item_req_level, star, main_stat, context.sub_names) \
-                    if is_noljang or item.get("starforce_scroll_flag") == "사용" else item.get("item_starforce_option")
+                by_scroll = is_noljang or item.get("starforce_scroll_flag") == "사용"
+                source = noljang_option(item_req_level, star, main_stat, context.sub_names) if by_scroll else item.get("item_starforce_option")
+                star_best = calculate_item_score(star_bench, char_class, main_stat=main_stat, context=context)
+                if by_scroll:
+                    # 낮은 레벨 장비는 놀장이 스타포스 만점보다 높습니다. 놀장 장비의 만점은 놀장 최대 성과 비교해 큰 쪽입니다.
+                    star_best = max(star_best, calculate_item_score(
+                        noljang_option(item_req_level, noljang.star_max, main_stat, context.sub_names),
+                        char_class, main_stat=main_stat, context=context))
                 pct_axes["star"] = (calculate_item_score(source or {}, char_class, main_stat=main_stat, context=context) * per_flat,
-                                    calculate_item_score(star_bench, char_class, main_stat=main_stat, context=context) * per_flat)
+                                    star_best * per_flat)
 
         # 기본 옵션: 만점 = 같은 값(같은 장비면 기본 옵션이 같아 테두리 비율에는 고정분). 주문서: 만점 = 횟수 × 최상 주문서.
         base_option = {key: value for key, value in (item.get("item_base_option") or {}).items() if key != "base_equipment_level"}
