@@ -1,3 +1,12 @@
+{# 즐겨찾기 버튼: 닉네임만 이 브라우저에 저장합니다 (app.js toggleFavorite). 폰은 프로필 줄(닉네임 자리가 좁아 별만), PC 는 제목 오른쪽 #}
+{% macro favorite_button() %}
+<button type="button" x-show="report" @click="toggleFavorite(report?.character)" :aria-pressed="favorites.includes(report?.character)" aria-label="즐겨찾기"
+        class="shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-black normal-case tracking-normal shadow-sm transition-colors"
+        :class="favorites.includes(report?.character) ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-slate-300 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-600'">
+    <span class="text-base leading-none text-amber-400" x-text="favorites.includes(report?.character) ? '★' : '☆'"></span>
+    <span class="hidden md:inline" x-text="favorites.includes(report?.character) ? '즐겨찾기 해제' : '즐겨찾기'"></span>
+</button>
+{% endmacro %}
 <div class="bg-white border-t-4 md:border-t-[12px] border-blue-600 rounded-3xl shadow-xl mb-4 md:mb-6 relative overflow-hidden border border-slate-200">
     <div class="flex flex-col md:flex-row">
         <!-- 큰 캐릭터 영역은 데스크톱만. 모바일은 아래 한 줄 프로필의 썸네일로 대신합니다. -->
@@ -18,13 +27,17 @@
                     <p class="font-black text-slate-800 text-lg leading-tight truncate" x-text="report?.character || ''"></p>
                     <p class="text-xs font-bold text-slate-500 truncate" x-text="report ? report.class + ' · Lv. ' + report.level : ''"></p>
                 </div>
+                {{ favorite_button() }}
                 <span class="text-[10px] font-bold text-slate-400 shrink-0" x-text="getTodayDate()"></span>
             </div>
             <div class="flex flex-col md:flex-row justify-between items-start gap-4 md:gap-6 md:mb-8">
                 <div class="hidden md:block">
-                    <h1 class="text-xl md:text-2xl font-black text-slate-800 tracking-tight uppercase flex items-center gap-2">
-                        <span class="text-blue-600">✚</span> Diagnosis Report
-                    </h1>
+                    <div class="flex items-center gap-3">
+                        <h1 class="text-xl md:text-2xl font-black text-slate-800 tracking-tight uppercase flex items-center gap-2">
+                            <span class="text-blue-600">✚</span> Diagnosis Report
+                        </h1>
+                        {{ favorite_button() }}
+                    </div>
                     <p class="text-[10px] text-slate-400 font-bold tracking-[0.2em] uppercase mt-1">Meculator Precision Scan</p>
                 </div>
                 <div class="grid grid-cols-2 md:flex md:flex-col gap-3 md:gap-4 text-left md:text-right w-full md:w-auto">

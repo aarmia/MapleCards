@@ -10,12 +10,13 @@ const pricing = JSON.parse(execFileSync(python, ['-c',
     'import json; from app.spec_up import pricing_config; print(json.dumps(pricing_config()))'],
     { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }));
 
+const stored = {};
 let factory;
 vm.runInNewContext(fs.readFileSync('app/static/js/app.js', 'utf8'), {
     document: { addEventListener: (_name, callback) => callback() },
     Alpine: { data: (_name, callback) => { factory = callback; } },
     window: { MECULATOR_PRICING: pricing },
-    localStorage: { setItem() {}, getItem() { return null; } },
+    localStorage: { setItem(key, value) { stored[key] = value; }, getItem(key) { return stored[key] ?? null; } },
 });
 const app = factory();
 
@@ -232,3 +233,20 @@ assert.equal(app.specUpPlanRows(cards)[0].replace, false);
 assert.equal(app.specUpActions(false, 3e9).map(c => c.axis).join(), '윗잠재');  // 교체할 메소가 안 되면 강화 그대로
 assert.equal(app.priceAction({listing_fixed: 250e8, fixed_price: true, gain: 1, final_damage: 1, level: 200, target_star: 0, item: {name: '엠블렘'}}).cost, 250e8);  // 엠블렘: 기댓값이 곧 비용
 console.log('budget plan swaps upgrades for a better replacement: OK');
+
+// 즐겨찾기: 닉네임만 브라우저에 저장, 다시 누르면 삭제, 10개까지
+app.toggleFavorite('가');
+for (let n = 0; n < 12; n++) app.toggleFavorite('캐릭' + n);
+assert.equal(app.favorites.length, 10);
+assert.equal(app.favorites.includes('캐릭9'), false);  // 11번째부터는 담지 않음
+assert.equal(app.favoritesFull, true);  // 대신 경고 문구
+app.toggleFavorite('가');
+assert.equal(app.favoritesFull, false);
+assert.equal(app.favorites.join(), 'abcdefghi'.split('').map((_, n) => '캐릭' + n).join());
+const reopened = factory();
+reopened.loadFavorites();
+assert.equal(reopened.favorites.join(), app.favorites.join());  // 새로 열어도 남아 있음
+stored.favorites = '{"broken": 1}';
+reopened.loadFavorites();
+assert.equal(reopened.favorites.length, 0);  // 저장값이 깨져 있으면 빈 목록
+console.log('favorites are kept in the browser, up to 10: OK');

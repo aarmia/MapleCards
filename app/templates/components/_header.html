@@ -1,5 +1,5 @@
 <div class="transition-layout flex flex-col items-center"
-     :class="report ? 'md:flex-row md:justify-between md:items-end mb-8 gap-4' : 'mb-12'">
+     :class="report ? 'md:flex-row md:justify-between md:items-start mb-8 gap-4' : 'mb-12'">
     <div class="flex items-start">
         <div @click="reset()" class="cursor-pointer transition-layout group relative" :class="report ? 'w-48 md:w-56' : 'w-72 md:w-96 mb-3'">
             <img src="/static/images/logo.webp" width="864" height="470" alt="MECULATOR Logo" class="w-full h-auto drop-shadow-sm group-hover:opacity-80 transition-opacity">
@@ -17,6 +17,18 @@
                 <span x-show="!loading" x-text="report ? '재검진' : '검진 시작'"></span>
                 <span x-show="loading" class="animate-spin inline-block">⏳</span>
             </button>
+        </div>
+
+        <!-- 즐겨찾기 자리: 누르면 바로 검진, ✕ 로 삭제. 이 브라우저에만 저장됩니다 (app.js toggleFavorite).
+             비어 있어도 한 줄 높이를 잡아 두고 검색창을 위쪽에 맞춰서(md:items-start), 추가해도 검색창이 움직이지 않습니다 -->
+        <div class="mt-2 min-h-[30px] flex flex-wrap items-center gap-1.5" :class="report ? '' : 'justify-center'">
+            <template x-for="name in favorites" :key="name">
+                <span class="inline-flex items-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700">
+                    <button type="button" @click="nickname = name; fetchReport()" class="pl-3 pr-1 py-1.5 hover:text-blue-600" x-text="name"></button>
+                    <button type="button" @click="toggleFavorite(name)" :aria-label="name + ' 즐겨찾기 삭제'" class="pl-1 pr-2.5 py-1.5 text-slate-400 hover:text-rose-500">✕</button>
+                </span>
+            </template>
+            <p x-cloak x-show="favoritesFull" role="alert" class="w-full text-xs font-bold text-rose-600 break-keep">즐겨찾기는 10개까지 저장할 수 있습니다. 하나를 지운 뒤 추가해 주세요.</p>
         </div>
 
         <div x-cloak x-show="loading" class="mt-4 rounded-2xl border border-blue-100 bg-white p-5 shadow-sm animate-fade-in">
