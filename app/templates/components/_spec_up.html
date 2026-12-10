@@ -214,9 +214,10 @@
             class="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50"
             x-text="specUpExpanded ? '접기' : '전체 ' + Math.min(specActions.length, report?.spec_up?.max || 50) + '개 보기'"></button>
     <!-- 예산 계획 창: 보유 메소 입력 + 담은 추천을 아이콘·이름·강화(교체) 내용만으로 한눈에.
+         열려 있는 동안 뒤 화면은 스크롤을 잠급니다 (아이템 상세 창과 같은 방식, app.js showDetail).
          body 로 옮겨 그립니다: 위쪽 요소에 애니메이션 변형이 있어 그 안에서는 fixed 가 화면이 아니라 그 요소 기준이 됩니다 -->
     <template x-teleport="body">
-    <div x-show="planOpen" x-cloak @keydown.escape.window="planOpen = false" class="fixed inset-0 z-[120] flex items-center justify-center p-4">
+    <div x-show="planOpen" x-cloak @keydown.escape.window="planOpen = false" x-effect="document.body.style.overflow = planOpen ? 'hidden' : ''" class="fixed inset-0 z-[120] flex items-center justify-center p-4">
         <div @click="planOpen = false" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
         <div role="dialog" aria-modal="true" aria-label="예산 계획"
              class="relative bg-white rounded-3xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]">
@@ -248,7 +249,7 @@
                 <p class="mt-2 text-xs font-bold text-slate-600 leading-relaxed break-keep">효율이 높은 순서로, 이 메소 안에서 할 수 있는 강화·교체만 담습니다. 비우면 전체 추천으로 돌아갑니다.</p>
             </div>
             <p x-show="planned && !specActions.length" class="px-5 py-6 text-sm font-black text-slate-700 break-keep">이 메소 안에서 할 수 있는 추천이 없습니다.</p>
-            <ul class="overflow-y-auto divide-y divide-slate-100">
+            <ul class="overflow-y-auto overscroll-contain divide-y divide-slate-100">
                 <template x-for="(row, index) in (planOpen && planned ? specUpPlanRows(specActions) : [])" :key="index">
                     <!-- 배경: 강화는 옅은 파랑, 교체는 옅은 초록 (카드의 축 배지 색과 같은 구분) -->
                     <li class="flex items-center gap-3 px-5 py-2.5" :class="row.replace ? 'bg-green-50' : 'bg-blue-50'">
