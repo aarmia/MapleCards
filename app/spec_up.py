@@ -496,7 +496,7 @@ def special_replace_action(row: dict, item: dict, items: list, context: StatCont
         return None
     if part == "뱃지" and name != GENESIS_BADGE:
         target, level, target_value = GENESIS_BADGE, 200, row.get("benchmark_total") or 0
-        note = "뱃지 옵션"
+        note, spec = "뱃지 옵션", "기본 옵션"
     elif part == "훈장" and name != IMMORTAL_MEDAL and IMMORTAL_MEDAL in CATALOG_ITEMS:
         entry, flame = CATALOG_ITEMS[IMMORTAL_MEDAL], SPEC_UP.listing.medal_add
         target, level = IMMORTAL_MEDAL, entry["level"]
@@ -505,7 +505,8 @@ def special_replace_action(row: dict, item: dict, items: list, context: StatCont
         if chance <= 0:
             return None
         craft = SPEC_UP.flame.cost * EOK / chance * SPEC_UP.listing.radiant_flame_cost_share
-        note = f"기본 옵션 + 추옵 {flame:g}급 (불꽃 기댓값 × 1/{round(1 / SPEC_UP.listing.radiant_flame_cost_share)} = {craft / EOK:.1f}억)"
+        spec = f"기본 옵션 + 추옵 {flame:g}급"
+        note = f"{spec} (불꽃 기댓값 × 1/{round(1 / SPEC_UP.listing.radiant_flame_cost_share)} = {craft / EOK:.1f}억)"
     else:
         return None
     after = [{**other, "item_name": target} if other is item else other for other in items]
@@ -515,7 +516,8 @@ def special_replace_action(row: dict, item: dict, items: list, context: StatCont
     if gain <= 0.05:
         return None
     set_text = ", ".join(f"{set_name} {old}→{new}" for set_name, (old, new) in sorted(changes.items()))
-    return {"axis": UPGRADE_AXIS, "label": to_replace(target), "final_damage": gain * final_damage_per_pct(context), "gain": gain,
+    # 다른 교체 추천과 같은 꼴 ("이름 · 내용(으)로 교체"): 화면은 제목과 겹치는 이름을 떼고 내용만 보여줍니다
+    return {"axis": UPGRADE_AXIS, "label": to_replace(f"{target} · {spec}"), "final_damage": gain * final_damage_per_pct(context), "gain": gain,
             "model": "listing_linear", "level": level, "pieces": 1, "star": 0, "target_star": 0, "listing_fixed": craft, "rank": 30,
             "price_item": {"name": target, "part": part, "slot": row.get("slot"), "level": level},
             "detail": f"{note} + 세트 {set_text} ({set_value:+.1f}%p) · 비용 = {target} 시세 (교환 불가라 직접 입력)" + (" + 추옵 불꽃" if craft else ""),

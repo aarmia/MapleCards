@@ -521,7 +521,10 @@ document.addEventListener('alpine:init', () => {
         specUpPlanRows(actions) {
             return actions.flatMap(action => {
                 const replace = (action.parts || [action]).some(part => part.listing_fixed !== undefined);
-                const text = (action.parts || [action]).map(part => (part.axis + ' ' + (this.specActionLabel(part) || '')).trim()).join(' · ');
+                // 교체 줄은 축 이름에 이미 '교체'가 있어 끝의 '(으)로 교체'를 뗍니다 ("상위 교체: 22성 · 윗잠 33% …")
+                const text = (action.parts || [action]).map(part => part.listing_fixed !== undefined
+                    ? part.axis + ': ' + (this.specActionLabel(part) || '').replace(/(으)?로 교체$/, '')
+                    : (part.axis + ' ' + (this.specActionLabel(part) || '')).trim()).join(' · ');
                 return action.swaps?.length > 1
                     ? action.swaps.map(swap => ({ icon: swap.icon || action.item.icon, name: swap.to, text, replace }))
                     : [{ icon: action.icon || action.item.icon, name: this.specTarget(action) || action.item.name, text, replace }];

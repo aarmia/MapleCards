@@ -317,6 +317,7 @@ class SpecUpTests(unittest.TestCase):
         medal_row = evaluate_equipment([medal], job, 285, profile={"context": context, "weapon": weapon})[0]
         action = special_replace_action(medal_row, medal, [medal, *pitched], context, weapon, 285, job, "int")
         self.assertEqual(action["price_item"]["name"], "불멸의 유산")
+        self.assertEqual(action["label"], "불멸의 유산 · 기본 옵션 + 추옵 205급으로 교체")  # 화면은 제목과 겹치는 이름을 뗌
         self.assertIn("추옵 205급", action["detail"])
         self.assertGreater(action["listing_fixed"], 0)  # 시세에 더하는 추옵 불꽃 몫
         self.assertIn("광휘의 보스 세트 0→1", action["detail"])
