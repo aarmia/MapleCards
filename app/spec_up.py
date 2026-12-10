@@ -201,17 +201,17 @@ def potential_actions(item: dict, kind: str, part: str, level: int, context: Sta
         return []
     key = (kind, part, level)
     memo = memo if memo is not None else {}
-    if key not in memo:
-        memo[key] = potential_outcomes(kind, part, level, context, char_level)
-    outcomes = memo[key]
-    if not outcomes:
-        return []
     legendary = grade == grades[-1]
     lines = [item.get(f"{prefix}_option_{i}") for i in (1, 2, 3)]
     current = max(analyze_lines([line for line in lines if line], context, char_level)["score"], 0.0)
     cube = SPEC_UP.cube[kind]
     if cap is not None and current >= cap - 1e-9:
-        return []  # 이미 만점 (종결)
+        return []  # 이미 만점 (종결): 세 줄 구성(수천 개)을 만들기 전에 빠집니다
+    if key not in memo:
+        memo[key] = potential_outcomes(kind, part, level, context, char_level)
+    outcomes = memo[key]
+    if not outcomes:
+        return []
     legendary_cost = _cost_row(cube["cost"], level)[-1] * EOK
     setup = grade_up_cost(kind, grade, level)
     via = "" if legendary else f"{grade} → 레전드리 등급업 후 "
@@ -230,8 +230,10 @@ def potential_actions(item: dict, kind: str, part: str, level: int, context: Sta
     if model and parsed_key not in memo:
         memo[parsed_key] = [line_options(texts, char_level) for texts, _, _, _ in outcomes]
     before = line_options(lines, char_level)
-    outcome_gains = {texts: model.gain(before, after)
-                     for (texts, _, _, _), after in zip(outcomes, memo[parsed_key])} if model else {}
+    # 목표 하한(현재 + min_step)보다 낮은 결과는 best_target 이 쓰지 않아 피해 계산을 건너뜁니다 (경우의 수별 값은 전체 값 이하)
+    floor = current + cube["min_step"] - 1e-9
+    outcome_gains = {texts: model.gain(before, after) if value >= floor else 0.0
+                     for (texts, value, _, _), after in zip(outcomes, memo[parsed_key])} if model else {}
     for name in names:
         prefix_label, value_of = VARIANTS[name]
         dist: dict = {}
@@ -305,6 +307,50 @@ def flame_distribution(level: int, class_name: str, main_stat: str, context: Sta
         for value, chance in dp[j].items():
             result[value] = result.get(value, 0.0) + chance * weight
     return {value: chance for value, chance in result.items() if chance}
+
+
+def flame_tables(level: int, class_name: str, main_stat: str, context: StatContext, memo: dict) -> tuple[dict, dict | None]:
+    """추가옵션 재설정 1회의 (급수 분포, 급수별 모멘트). 레벨 구간마다 한 번만 계산해 memo 에 두고 강화·매물·훈장 교체가 함께 씁니다.
+    분포는 모멘트의 확률 칸과 같은 값이라 거기서 뽑습니다 (tests/test_damage_index.py 가 대조).
+    특수 주스탯 직업은 모멘트를 못 만들어(None) 분포만 따로 계산합니다."""
+    key = ("flame", next(entry[0] for entry in SCORING.add_option.flame.bands if level >= entry[0]))
+    if key not in memo:
+        try:
+            moments = flame_moments(level, class_name, main_stat, context)
+            memo[key] = ({grade: row[0] for grade, row in moments.items() if row[0]}, moments)
+        except ValueError:
+            memo[key] = (flame_distribution(level, class_name, main_stat, context), None)
+    return memo[key]
+
+
+def flame_actions(row: dict, item: dict, context: StatContext, class_name: str, main_stat: str, memo: dict) -> list[dict]:
+    """추가옵션 재설정 추천: 목표 급수 단계마다 효율을 보고 가장 좋은 단계를 대표로 둡니다 (단계 전체는 steps)."""
+    if "add" not in (row.get("detail") or {}) or not item.get("item_add_option"):
+        return []
+    dist, moments = flame_tables(row["level"], class_name, main_stat, context, memo)
+    current = calculate_item_score(item["item_add_option"], class_name, main_stat, context)
+    steps = flame_steps(dist, current, SPEC_UP.flame.cost * EOK) if context.pct_per_flat > 0 else []
+    # 특수 주스탯 직업(moments 없음)은 급수 증가 × 환산으로 어림합니다 (legacy_special_stat)
+    direct_rewards = flame_rewards(moments, item["item_add_option"], context) if moments is not None else None
+    damage_per_pct, unit = final_damage_per_pct(context), SPEC_UP.ranking.unit
+    for step in steps:  # 급수 증가를 주스탯% 로, 단계마다 효율
+        step["gain"] *= context.pct_per_flat
+        step["final_damage"] = (sum(value for grade, value in direct_rewards.items() if grade >= step["threshold"] - 1e-9)
+                                / step["chance"] if direct_rewards is not None else step["gain"] * damage_per_pct)
+        step["gain"] = step["final_damage"] / damage_per_pct
+        step["efficiency"] = round(step["gain"] / (step["cost"] / unit), 4)
+        step["damage_efficiency"] = step["final_damage"] / (step["cost"] / unit)
+    if not steps:
+        return []
+    best = max(steps, key=lambda step: step["damage_efficiency"])
+    if best["final_damage"] <= 0:
+        return []
+    return [{"axis": "추가옵션", "label": f"+{best['plus']:g}급({best['target']:g}급) 이상까지 재설정",
+             "final_damage": best["final_damage"], "model": "direct" if direct_rewards is not None else "legacy_special_stat",
+             "gain": best["gain"], "cost": best["cost"], "chance": best["chance"], "tries": best["tries"],
+             "current_grade": round(current, 1),
+             "steps": [{**step, "gain": round(step["gain"], 2), "cost": round(step["cost"]),
+                        "chance": round(step["chance"], 8), "tries": round(step["tries"], 1)} for step in steps]}]
 
 
 def radiant_replaceable() -> set:
@@ -494,7 +540,7 @@ def pitched_count(items: list) -> int:
 
 
 def special_replace_action(row: dict, item: dict, items: list, context: StatContext, weapon: WeaponContext | None, char_level: int,
-                           class_name: str, main_stat: str) -> dict | None:
+                           class_name: str, main_stat: str, memo: dict | None = None) -> dict | None:
     """특수 부위 최상 아이템으로 교체 (비용 = 그 아이템 시세, 화면에서 입력):
     뱃지 → 창세의 뱃지 (뱃지 옵션 = 부위 최상 + 칠흑 세트 +1),
     훈장 → 불멸의 유산 (기본 옵션 + 추옵 medal_add 급, 1단계 하나 + 광휘 세트 +1). 추옵을 그 급수까지 돌리는 불꽃 기댓값 × radiant_flame_cost_share 를
@@ -510,7 +556,8 @@ def special_replace_action(row: dict, item: dict, items: list, context: StatCont
         entry, flame = CATALOG_ITEMS[IMMORTAL_MEDAL], SPEC_UP.listing.medal_add
         target, level = IMMORTAL_MEDAL, entry["level"]
         target_value = fixed_option_pct(entry.get("base") or {}, weapon, class_name, main_stat, char_level, False) + flame * context.pct_per_flat
-        chance = sum(p for value, p in flame_distribution(level, class_name, main_stat, context).items() if value >= flame - 1e-9)
+        dist, _ = flame_tables(level, class_name, main_stat, context, memo if memo is not None else {})
+        chance = sum(p for value, p in dist.items() if value >= flame - 1e-9)
         if chance <= 0:
             return None
         craft = SPEC_UP.flame.cost * EOK / chance * SPEC_UP.listing.radiant_flame_cost_share
@@ -899,7 +946,7 @@ def radiant_chain_actions(rows: list, items: list, context: StatContext, class_n
             continue  # 이미 마친 단계
         first = swaps[0][0]
         if first.get("part") == "훈장":
-            action = special_replace_action(first, by_slot[first["slot"]], state, context, weapon, char_level, class_name, main_stat)
+            action = special_replace_action(first, by_slot[first["slot"]], state, context, weapon, char_level, class_name, main_stat, memo)
         else:
             names = [target for _, target in swaps]
             pieces = [_piece(target, row["slot"], weapon, std_weapon, class_name, main_stat, char_level) for row, target in swaps]
@@ -957,7 +1004,14 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
         """레어에서 레전드리 등급업 후 wanted 이상이 나올 때까지의 기대 메소 (첫 레전드리 결과도 성공일 수 있음)"""
         key = ("listing", kind, part, level)
         if key not in memo:
-            memo[key] = potential_distribution(kind, part, level, context, char_level)
+            outcomes = memo.get((kind, part, level))  # potential_actions 가 같은 부위·레벨로 이미 만든 세 줄 구성
+            if outcomes:
+                dist: dict = {}
+                for _, value, _, prob in outcomes:
+                    dist[value] = dist.get(value, 0.0) + prob
+                memo[key] = dist
+            else:
+                memo[key] = potential_distribution(kind, part, level, context, char_level)
         chance = sum(p for value, p in (memo[key] or {}).items() if value >= wanted - 1e-9)
         if chance <= 0:
             return None
@@ -965,7 +1019,7 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
         return grade_up_cost(kind, SPEC_UP.cube.grades[0], level) + (1 - chance) / chance * legendary
 
     def piece_state(piece, grade, number):
-        """부품 하나의 등급 상태: (스타포스 옵션, 윗잠, 에디, 주문서 옵션, 추옵 급수, 서버 비용, 주문서 문구) 또는 None"""
+        """부품 하나의 등급 상태 {star·scroll: 옵션, pot·eddy: 환산 %p, add: 추옵 급수, cost: 서버 비용, std_extra, 문구들} 또는 None"""
         level, part, slot, slots = piece["level"], piece["part"], piece["slot"], piece["slots"]
         column = 0 if level >= 250 else 1
         star_option = starforce_option(level, grade["star"], main_stat, context.sub_names, part)
@@ -1005,17 +1059,15 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
         add = None
         if piece["has_add"]:
             add = round(grade["add"][column] * add_scale(level))
-            key = ("listing_flame", level)
-            if key not in memo:
-                memo[key] = flame_distribution(level, class_name, main_stat, context)
-            chance = sum(p for value, p in memo[key].items() if value >= add - 1e-9)
+            chance = sum(p for value, p in flame_tables(level, class_name, main_stat, context, memo)[0].items() if value >= add - 1e-9)
             if chance <= 0:
                 return None
             cost += SPEC_UP.flame.cost * EOK / chance * flame_share
         if discounted(piece):
             cost *= config.radiant_craft_share
         scroll_text = f"주문서 {slots}회 × {slot_cost:g}억" + (f" (단, {part} 윗잠 큐브는 정한 값 {pot_fixed:g}억)" if pot_fixed else "")
-        return star_option, pot, eddy, scroll, add, cost, scroll_text, std_extra, f"윗잠 {pot_text} · 에디 {eddy_text}"
+        return {"star": star_option, "pot": pot, "eddy": eddy, "scroll": scroll, "add": add, "cost": cost, "scroll_text": scroll_text,
+                "std_extra": std_extra, "text": f"윗잠 {pot_text} · 에디 {eddy_text}"}
 
     def discounted(piece):  # 광휘 4종: 큐브·불꽃·주문서 몫 × radiant_craft_share
         return bool(target.get("radiant")) and piece.get("name") in config.radiant_followup_items
@@ -1031,10 +1083,10 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
             continue
 
         def value(kind, ctx):
-            return target["set"][kind] + sum(piece["fixed"][kind] + pct(star, ctx) + pot + eddy + pct(scroll, ctx)
-                                             + (std_extra if kind == "std" else 0.0)
-                                             + (add * ctx.pct_per_flat if add is not None else 0.0)
-                                             for piece, (star, pot, eddy, scroll, add, _, _, std_extra, _) in zip(target["pieces"], states))
+            return target["set"][kind] + sum(piece["fixed"][kind] + pct(state["star"], ctx) + state["pot"] + state["eddy"] + pct(state["scroll"], ctx)
+                                             + (state["std_extra"] if kind == "std" else 0.0)
+                                             + (state["add"] * ctx.pct_per_flat if state["add"] is not None else 0.0)
+                                             for piece, state in zip(target["pieces"], states))
         gain = value("own", context) - current
         if gain <= 0.05:
             continue
@@ -1043,7 +1095,7 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
             index_gain = value("std", standard["context"]) - std_row["total_score"]
             if target.get("index_gate", True) and index_gain < standard["total"] * config.min_index_gain_pct / 100:
                 continue
-        _, pot, eddy, _, add, _, _, _, text = states[0]
+        add, text = states[0]["add"], states[0]["text"]
         if len(states) > 1:  # 묶음은 부위마다 목표가 달라(모자·장갑 전용) 공통 등급 값으로 적습니다
             column = 0 if target["pieces"][0]["level"] >= 250 else 1
             text = f"윗잠 {grade['pot'][column]:g}% · 에디 {grade['eddy'][column]:g}%"
@@ -1055,7 +1107,7 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
         pot_share = config.cube_cost_share * grade.get("pot_cost_share", 1)
         craft = ((f"잠재·에디 큐브 기댓값 × 1/{round(1 / config.cube_cost_share)}" if pot_share == config.cube_cost_share else
                   f"윗잠 큐브 기댓값 × 1/{round(1 / pot_share)} + 에디 큐브 기댓값 × 1/{round(1 / config.cube_cost_share)}")
-                 + (f" + 추옵 불꽃 × 1/{round(1 / flame_share)}" if add is not None else "") + " + " + " · ".join(dict.fromkeys(state[6] for state in states)))
+                 + (f" + 추옵 불꽃 × 1/{round(1 / flame_share)}" if add is not None else "") + " + " + " · ".join(dict.fromkeys(state["scroll_text"] for state in states)))
         if any(discounted(piece) for piece in target["pieces"]):
             craft = f"({craft}) × {config.radiant_craft_share:g}"
         notes = [f"기대 비용 = 노작 시세 + 스타포스 0→{grade['star']}성 + {craft}" + (f" (부위 {len(states)}개)" if len(states) > 1 else "")]
@@ -1073,7 +1125,7 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
         action = {**swaps, "axis": target["axis"], "label": to_replace(spec), "grade": number,
                   "final_damage": gain * final_damage_per_pct(context), "gain": gain, "model": "listing_linear",
                   "level": target["pieces"][0]["level"], "pieces": len(states),
-                  "star": 0, "target_star": grade["star"], "listing_fixed": sum(state[5] for state in states),
+                  "star": 0, "target_star": grade["star"], "listing_fixed": sum(state["cost"] for state in states),
                   "index_gain": round(index_gain, 1) if index_gain is not None else None, "detail": " · ".join(notes),
                   "set_change": set_change,   # 화면은 상위 교체 카드에 이것만 보여줍니다
                   "rank": target.get("rank", 0) * 10 + number}   # 교체 수준: 경로 순번 × 10 + 등급 (높을수록 상위)
@@ -1289,9 +1341,7 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
 
     by_slot = {item.get("item_equipment_slot"): item for item in items}
     damage_per_pct = final_damage_per_pct(context)
-    flame_memo: dict = {}
-    moment_memo: dict = {}
-    cube_memo: dict = {}  # (종류, 부위, 레벨) → 세 줄 구성 (같은 부위·레벨이면 재사용)
+    cube_memo: dict = {}  # 진단 한 건 동안 재사용: (종류, 부위, 레벨) → 세 줄 구성, ("flame", 레벨 구간) → 불꽃 표 등
     superior_keyword = SCORING.special_items.superior_keyword
     count = 0
     # 쓰는 시드링 레벨. 반지를 바꿔 껴도 쿨타임이 바로 돌아(2026 상반기~) 예비 특수 반지 칸 반지도 함께 씁니다.
@@ -1326,13 +1376,13 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
             row["spec_up"] = [finish(action)] if action else []
             count += len(row["spec_up"])
             continue
-        if (not item or row["is_wse"] or row["is_special"] or row.get("is_noljang")
-                or any(keyword in row["name"] for keyword in exclude_names)):
-            if item and weapon is not None and row["slot"] == "무기" and not any(k in row["name"] for k in exclude_names):
+        excluded = any(keyword in row["name"] for keyword in exclude_names)
+        if not item or row["is_wse"] or row["is_special"] or row.get("is_noljang") or excluded:
+            if item and weapon is not None and row["slot"] == "무기" and not excluded:
                 action = soul_action(item, row["level"], context, weapon, char_level, damage_total)
                 row["spec_up"] = [finish(action)] if action else []
                 count += len(row["spec_up"])
-            elif item and row["slot"] == "엠블렘" and not any(k in row["name"] for k in exclude_names):
+            elif item and row["slot"] == "엠블렘" and not excluded:
                 row["spec_up"] = [finish(a) for a in emblem_actions(row, item, items, context, weapon, standard, class_name, main_stat, char_level)]
                 count += len(row["spec_up"])
             continue
@@ -1346,39 +1396,7 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
         for kind, key in (("potential", "pot"), ("additional", "pot_additional")):
             actions += potential_actions(item, kind, part, level, context, char_level, benchmarks.get(key), cube_memo)
         actions += listing_actions(row, item, context, class_name, main_stat, char_level, cube_memo, standard, weapon, items)
-        if "add" in (row.get("detail") or {}) and item.get("item_add_option"):
-            floor = next(entry[0] for entry in SCORING.add_option.flame.bands if level >= entry[0])
-            if floor not in flame_memo:
-                flame_memo[floor] = flame_distribution(level, class_name, main_stat, context)
-            current = calculate_item_score(item["item_add_option"], class_name, main_stat, context)
-            steps = flame_steps(flame_memo[floor], current, SPEC_UP.flame.cost * EOK) if context.pct_per_flat > 0 else []
-            direct_rewards = None
-            try:
-                ReplacementModel(context)
-                if floor not in moment_memo:
-                    moment_memo[floor] = flame_moments(level, class_name, main_stat, context)
-                direct_rewards = flame_rewards(moment_memo[floor], item["item_add_option"], context)
-            except ValueError:
-                pass  # Special-stat classes retain an explicitly labelled legacy estimate.
-            unit = SPEC_UP.ranking.unit
-            for step in steps:  # 급수 증가를 주스탯% 로, 단계마다 효율
-                step["gain"] *= context.pct_per_flat
-                step["final_damage"] = (sum(value for grade, value in direct_rewards.items() if grade >= step["threshold"] - 1e-9)
-                                        / step["chance"] if direct_rewards is not None else step["gain"] * damage_per_pct)
-                step["gain"] = step["final_damage"] / damage_per_pct
-                step["efficiency"] = round(step["gain"] / (step["cost"] / unit), 4)
-                step["damage_efficiency"] = step["final_damage"] / (step["cost"] / unit)
-            if steps:
-                best = max(steps, key=lambda step: step["damage_efficiency"])
-                if best["final_damage"] <= 0:
-                    steps = []
-            if steps:
-                actions.append({"axis": "추가옵션", "label": f"+{best['plus']:g}급({best['target']:g}급) 이상까지 재설정",
-                                "final_damage": best["final_damage"], "model": "direct" if direct_rewards is not None else "legacy_special_stat",
-                                "gain": best["gain"], "cost": best["cost"], "chance": best["chance"], "tries": best["tries"],
-                                "current_grade": round(current, 1),
-                                "steps": [{**step, "gain": round(step["gain"], 2), "cost": round(step["cost"]),
-                                           "chance": round(step["chance"], 8), "tries": round(step["tries"], 1)} for step in steps]})
+        actions += flame_actions(row, item, context, class_name, main_stat, cube_memo)
         # 보스·여명 장신구, 루타비스·앱솔랩스 방어구: 곧 바꿀 아이템이라 강화·같은 아이템 매물 대신 교체만
         row["spec_up"] = [finish(a) for a in replace_first_only(actions)]
         count += len(row["spec_up"])
