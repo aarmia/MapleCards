@@ -11,7 +11,7 @@ card_highlight_default = "none"
 #   above  : 달성률이 이 값 초과
 #   weapon : 착용(분석한 프리셋) 무기 이름에 이 말이 들어 있음
 #   min_scroll : weapon 무기의 주문서 성공 횟수(작)가 이 값 이상
-# 데스티니 무기 랭크(DESTINY+ · DESTINY)도 달성률 78% 초과가 조건입니다. 무기만으로 정하면 달성률 40% 가 ASTRA(65% 이상)보다 위에 놓입니다.
+# 데스티니 무기 랭크(DESTINY+ · DESTINY)도 달성률 70% 초과가 조건입니다. 무기만으로 정하면 달성률 40% 가 ASTRA(60% 이상)보다 위에 놓입니다.
 # 랭크별 색은 app/templates/components/_overall_review.html 이 정합니다.
 [[overall]]
 min = 97
@@ -20,25 +20,25 @@ rank = "ABSOLUTE"
 [[overall]]
 weapon = "데스티니"
 min_scroll = 9
-above = 78
+above = 70
 rank = "DESTINY+"
 
 [[overall]]
-min = 83
+above = 80
 rank = "ELDER"
 
 [[overall]]
 weapon = "데스티니"
-above = 78
+above = 70
 rank = "DESTINY"
 
 [[overall]]
 weapon = "제네시스"
-above = 78
+above = 70
 rank = "DESTINY CHALLENGER"
 
 [[overall]]
-min = 65
+min = 60
 rank = "ASTRA"
 
 [[overall]]
@@ -46,7 +46,7 @@ weapon = "제네시스"
 min = 45
 rank = "GENESIS"
 
-# 데스티니 무기도 78% 이하면 달성률대로 내려옵니다 (ASTRA · GENESIS · EPIC). 제네시스를 해방한 무기라 GENESIS 로 봅니다.
+# 데스티니 무기도 70% 이하면 달성률대로 내려옵니다 (ASTRA · GENESIS · EPIC). 제네시스를 해방한 무기라 GENESIS 로 봅니다.
 [[overall]]
 weapon = "데스티니"
 min = 45

@@ -496,18 +496,21 @@ class OverallRankTests(unittest.TestCase):
 
     def test_weapon_ranks_and_achievement_cuts(self):
         self.assertEqual(self.rank(98, "데스티니 대거", 9), "ABSOLUTE")          # 97 이상은 무기와 관계없이
-        self.assertEqual(self.rank(79, "데스티니 대거", 9), "DESTINY+")          # 데스티니 9작 + 78 초과
+        self.assertEqual(self.rank(71, "데스티니 대거", 9), "DESTINY+")          # 데스티니 9작 + 70 초과
         self.assertEqual(self.rank(90, "데스티니 대거", 9), "DESTINY+")          # 9작은 ELDER 보다 위
-        self.assertEqual(self.rank(84, "데스티니 대거", 8), "ELDER")             # 83 이상이면 DESTINY 보다 ELDER
-        self.assertEqual(self.rank(79, "데스티니 대거", 8), "DESTINY")           # 데스티니 (9작 미만) + 78 초과
-        # 데스티니 무기도 78 이하면 달성률대로: 무기만으로 ASTRA(65 이상)보다 위에 놓이지 않습니다
-        self.assertEqual(self.rank(78, "데스티니 대거", 9), "ASTRA")
-        self.assertEqual(self.rank(60, "데스티니 대거", 9), "GENESIS")
+        self.assertEqual(self.rank(81, "데스티니 대거", 8), "ELDER")             # 80 초과면 DESTINY 보다 ELDER
+        self.assertEqual(self.rank(80, "데스티니 대거", 8), "DESTINY")           # 80 은 넘기지 않음: 데스티니 (9작 미만) + 70 초과
+        self.assertEqual(self.rank(71, "데스티니 대거", 8), "DESTINY")
+        # 데스티니 무기도 70 이하면 달성률대로: 무기만으로 ASTRA(60 이상)보다 위에 놓이지 않습니다
+        self.assertEqual(self.rank(70, "데스티니 대거", 9), "ASTRA")
+        self.assertEqual(self.rank(59, "데스티니 대거", 9), "GENESIS")
         self.assertEqual(self.rank(40, "데스티니 대거", 9), "EPIC")
-        self.assertEqual(self.rank(84, "제네시스 대거"), "ELDER")                 # 83 이상
-        self.assertEqual(self.rank(78.5, "제네시스 대거"), "DESTINY CHALLENGER")  # 78 초과 + 제네시스
-        self.assertEqual(self.rank(78, "제네시스 대거"), "ASTRA")                 # 78 은 넘기지 않음, 65 이상
-        self.assertEqual(self.rank(70, "아케인셰이드 대거"), "ASTRA")
+        self.assertEqual(self.rank(81, "제네시스 대거"), "ELDER")                 # 80 초과
+        self.assertEqual(self.rank(80, "제네시스 대거"), "DESTINY CHALLENGER")    # 80 은 ELDER 가 아님
+        self.assertEqual(self.rank(70.5, "제네시스 대거"), "DESTINY CHALLENGER")  # 70 초과 + 제네시스
+        self.assertEqual(self.rank(70, "제네시스 대거"), "ASTRA")                 # 70 은 넘기지 않음, 60 이상
+        self.assertEqual(self.rank(60, "아케인셰이드 대거"), "ASTRA")
+        self.assertEqual(self.rank(59.9, "아케인셰이드 대거"), "GENESIS CHALLENGER")
         self.assertEqual(self.rank(50, "제네시스 대거"), "GENESIS")               # 45 이상 + 제네시스
         self.assertEqual(self.rank(50, "아케인셰이드 대거"), "GENESIS CHALLENGER")  # 45 이상, 제네시스 아님
         self.assertEqual(self.rank(50), "GENESIS CHALLENGER")
