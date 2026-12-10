@@ -80,7 +80,7 @@ app/
 │   └── grades.toml         # 테두리 색 · 총평 랭크 컷오프. 페이지와 응답에 실려 화면이 같은 값을 씀
 ├── request_tracker.py      # 동시 진단 제한, 대기열 상한 · 타임아웃, 진행 상태 추적
 ├── static/
-│   ├── images/             # logo.png, favicon.ico
+│   ├── images/             # logo.webp, favicon.ico
 │   └── js/app.js           # Alpine.js 화면 로직
 └── templates/
     ├── base.html           # 공통 레이아웃, 스타일, 스크립트 로드

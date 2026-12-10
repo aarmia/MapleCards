@@ -120,6 +120,15 @@ class MainEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('window.MECULATOR_GRADES = {"card_highlight": [[90, "transcendent"]', response.text)
         self.assertIn('window.MECULATOR_PRICING = {"starforce"', response.text)  # 시세 비용은 화면이 계산
 
+    async def test_static_files_carry_a_cache_lifetime(self):
+        async with client() as c:
+            versioned = await c.get("/static/js/app.js?v=abc")
+            plain = await c.get("/static/images/logo.webp")
+
+        self.assertEqual(versioned.headers["cache-control"], "public, max-age=31536000, immutable")
+        self.assertEqual(plain.headers["cache-control"], "public, max-age=86400")
+        self.assertEqual(plain.headers["content-type"], "image/webp")
+
     async def test_nexon_error_becomes_json_with_code_and_retry_after(self):
         error = NexonAPIError("메이플스토리 점검 중입니다.", status_code=503, code="OPENAPI00010", retry_after=600)
         with patch("app.main.nexon_api", FakeNexonAPI(error=error)), self.assertLogs("app.main", level="WARNING"):
