@@ -33,7 +33,7 @@ def str_pct(text):
 class SpecUpTests(unittest.TestCase):
     def test_challenger_items_get_listing_only_and_keep_scores(self):
         context = reference_context("나이트로드", "luk")
-        for name in ("도전자의 모자", "도전자의 컨티뉴어스 링", "강화된 도전자의 장갑"):
+        for name in ("도전자의 모자", "도전자의 컨티뉴어스 링", "강화된 도전자의 장갑", "타일런트 헤르메스 벨트"):
             for source in ("row", "api"):
                 with self.subTest(name=name, source=source):
                     row = {"slot": "모자", "name": name if source == "row" else "일반 모자",
@@ -48,6 +48,28 @@ class SpecUpTests(unittest.TestCase):
                     self.assertEqual(row["spec_up"], [])
                     self.assertEqual((row["total_score"], row["score_ratio"]), (42, 80))
                     self.assertEqual(report["count"], 0)
+
+    def test_emblem_goes_to_mitra_at_the_fixed_expected_price(self):
+        from app.analyzer import evaluate_equipment
+        from app.spec_up import emblem_actions
+        job, context = "아크메이지(불,독)", reference_context("아크메이지(불,독)", "int")
+        weapon = WeaponContext(context)
+
+        def found(name, level, pot):
+            emblem = {"item_equipment_part": "엠블렘", "item_equipment_slot": "엠블렘", "item_name": name,
+                      "item_base_option": {"base_equipment_level": level}, "potential_option_grade": "레전드리",
+                      **{f"potential_option_{n}": f"마력 +{pot}%" for n in (1, 2, 3)}}
+            row = evaluate_equipment([emblem], job, 285, profile={"context": context, "weapon": weapon})[0]
+            return emblem_actions(row, emblem, [emblem], context, weapon, None, job, "int", 285)
+
+        # 다른 엠블렘 → 직업군의 미트라의 분노로 상위 교체 (칠흑 세트 +1). 비용은 등급의 기댓값 그대로, 스타포스 없음
+        upgrade = found("골드 메이플리프 엠블렘", 100, 3)
+        self.assertEqual([(a["axis"], a["price_item"]["name"], a["listing_fixed"], a["target_star"]) for a in upgrade],
+                         [("상위 교체", "미트라의 분노 : 마법사", cost * 1e8, 0) for cost in (250, 550, 2500, 8500)])
+        self.assertTrue(all(a["fixed_price"] and "칠흑" in a["set_change"] for a in upgrade))
+        # 이미 미트라면 같은 아이템의 더 좋은 등급만 (윗잠 마력 33% 는 3등급과 같아 에디가 있는 2등급부터 이득)
+        same = found("미트라의 분노 : 마법사", 200, 11)
+        self.assertTrue(same and all(a["axis"] == "매물 교체" and "price_item" not in a and not a["set_change"] for a in same))
 
     def test_symbol_levels_stop_at_saved_growth_and_count_main_stat(self):
         context = reference_context("나이트로드", "luk")
@@ -182,6 +204,24 @@ class SpecUpTests(unittest.TestCase):
         self.assertEqual([a["grade"] for a in actions], sorted(a["grade"] for a in actions))
         self.assertEqual([a["final_damage"] for a in actions], sorted(a["final_damage"] for a in actions))  # 높은 등급일수록 큼
         self.assertTrue(all(a["listing_fixed"] > 0 and a["star"] == 0 for a in actions))  # 큐브·불꽃 기댓값 (노작·스타포스는 화면)
+        # 모자는 3등급부터 전용 목표 (쿨타임 감소 줄 + 주스탯%), 그 아래 등급은 공통 값
+        labels = {a["grade"]: a["label"] for a in actions}
+        self.assertIn("윗잠 쿨 -2초 + 스탯 20% · 에디 쿨 -1초 + 스탯 7%", labels[4])
+        self.assertTrue(all("쿨" not in labels[number] for number in (1, 2) if number in labels))
+        from app.scoring_config import SPEC_UP
+        # 모자 6등급의 윗잠 큐브는 정한 값: 그 값이 몫 없이 그대로 비용에 들어갑니다
+        with patch.dict(SPEC_UP.listing.part_grades["모자"]["6"]["pot"], {"cost": [9000, 2000]}):
+            dearer = listing_actions(row, item, context, "나이트로드", "luk", 285, {})
+        def sixth(found):
+            return next(a["listing_fixed"] for a in found if a["grade"] == 6)
+        self.assertAlmostEqual(sixth(dearer) - sixth(actions), 1000 * 1e8, delta=1)
+        self.assertGreater(sixth(actions), 8000 * 1e8)  # 에디 큐브·불꽃·주문서가 더해짐
+        # 5등급은 윗잠 큐브 몫을 한 번 더 줄입니다 (pot_cost_share)
+        with patch.dict(SPEC_UP.listing.grades[4], {"pot_cost_share": 1}):
+            full = listing_actions(row, item, context, "나이트로드", "luk", 285, {})
+        def fixed(found):
+            return next(a["listing_fixed"] for a in found if a["grade"] == 5)
+        self.assertLess(fixed(actions), fixed(full))
         self.assertEqual(listing_actions({**row, "total_score": 10_000}, item, context, "나이트로드", "luk", 285, {}), [])  # 더 좋은 장비면 없음
         # 메큘레이터 지수가 지금 지수의 min_index_gain_pct % 이상 오를 때만 추천
         small = {"total": 100.0, "rows": {"모자": row}, "context": context}
@@ -218,6 +258,12 @@ class SpecUpTests(unittest.TestCase):
         _, challenger = actions(item("모자", "모자", "도전자의 모자", 140))
         self.assertEqual({a["price_item"]["name"] for a in challenger if a["axis"] == "상위 교체"}, {"에테르넬 메이지햇"})
         self.assertTrue(all(a.get("replace_first") for a in challenger if a["axis"] == "상위 교체"))
+        # 타일런트(슈페리얼): 같은 아이템 매물 없이 방어구는 직업군 에테르넬, 벨트는 칠흑(몽환의 벨트)으로. 교체 우선
+        for tyrant, target in ((item("망토", "망토", "타일런트 헤르메스 케이프", 150), "에테르넬 메이지케이프"),
+                               (item("벨트", "벨트", "타일런트 헤르메스 벨트", 150), "몽환의 벨트")):
+            _, found = actions(tyrant)
+            self.assertEqual({(a["axis"], a["price_item"]["name"]) for a in found}, {("상위 교체", target)})
+            self.assertTrue(all(a.get("replace_first") for a in found))
         # 여명 장신구 → 칠흑 교체는 교체 우선, 행에는 교체만 남습니다 (스타포스·큐브 등은 replace_first_only 가 뺌)
         from app.spec_up import replace_first_only
         _, dawn = actions(item("펜던트", "펜던트", "데이브레이크 펜던트", 140))
@@ -274,7 +320,9 @@ class SpecUpTests(unittest.TestCase):
         medal_row = evaluate_equipment([medal], job, 285, profile={"context": context, "weapon": weapon})[0]
         action = special_replace_action(medal_row, medal, [medal, *pitched], context, weapon, 285, job, "int")
         self.assertEqual(action["price_item"]["name"], "불멸의 유산")
+        self.assertEqual(action["label"], "불멸의 유산 · 기본 옵션 + 추옵 205급으로 교체")  # 화면은 제목과 겹치는 이름을 뗌
         self.assertIn("추옵 205급", action["detail"])
+        self.assertGreater(action["listing_fixed"], 0)  # 시세에 더하는 추옵 불꽃 몫
         self.assertIn("광휘의 보스 세트 0→1", action["detail"])
     def test_radiant_chain_follows_the_fixed_order(self):
         from app.analyzer import evaluate_equipment

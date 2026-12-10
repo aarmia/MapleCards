@@ -26,7 +26,16 @@ from app.flame_damage import rewards as flame_rewards
 from app.potential import StatContext, analyze_lines, convert_line
 from app.scoring_config import CLASSES, DATA_DIR, POTENTIAL, SCORING, SPEC_UP, STARFORCE_COST
 from app.set_projection import BOSS, DAWN, MEMBERS, PITCHED, RADIANT
-from app.weapon import _BOSS, _DAMAGE, _IED, SOUL_KEYS, WeaponContext, analyze_weapon_lines, fixed_option_pct
+from app.weapon import (
+    _BOSS,
+    _DAMAGE,
+    _IED,
+    SOUL_KEYS,
+    WeaponContext,
+    analyze_weapon_lines,
+    convert_weapon_line,
+    fixed_option_pct,
+)
 
 ODDS = json.loads((DATA_DIR / "potential_odds.json").read_text(encoding="utf-8"))
 # 상위 아이템 교체용 카탈로그·세트 효과 표 (scripts/collect_catalog.py 가 수집, 없는 항목은 관리자가 추가)
@@ -488,18 +497,25 @@ def special_replace_action(row: dict, item: dict, items: list, context: StatCont
                            class_name: str, main_stat: str) -> dict | None:
     """특수 부위 최상 아이템으로 교체 (비용 = 그 아이템 시세, 화면에서 입력):
     뱃지 → 창세의 뱃지 (뱃지 옵션 = 부위 최상 + 칠흑 세트 +1),
-    훈장 → 불멸의 유산 (기본 옵션 + 추옵 medal_add 급, 1단계 하나 + 광휘 세트 +1). 훈장은 광휘 순서(radiant_chain_actions)의 첫 단계로만 씁니다."""
+    훈장 → 불멸의 유산 (기본 옵션 + 추옵 medal_add 급, 1단계 하나 + 광휘 세트 +1). 추옵을 그 급수까지 돌리는 불꽃 기댓값 × radiant_flame_cost_share 를
+    시세에 더합니다. 훈장은 광휘 순서(radiant_chain_actions)의 첫 단계로만 씁니다."""
     part, name = row.get("part"), item.get("item_name") or ""
+    craft = 0.0
     if weapon is None or final_damage_per_pct(context) <= 0:
         return None
     if part == "뱃지" and name != GENESIS_BADGE:
         target, level, target_value = GENESIS_BADGE, 200, row.get("benchmark_total") or 0
-        note = "뱃지 옵션"
+        note, spec = "뱃지 옵션", "기본 옵션"
     elif part == "훈장" and name != IMMORTAL_MEDAL and IMMORTAL_MEDAL in CATALOG_ITEMS:
         entry, flame = CATALOG_ITEMS[IMMORTAL_MEDAL], SPEC_UP.listing.medal_add
         target, level = IMMORTAL_MEDAL, entry["level"]
         target_value = fixed_option_pct(entry.get("base") or {}, weapon, class_name, main_stat, char_level, False) + flame * context.pct_per_flat
-        note = f"기본 옵션 + 추옵 {flame:g}급"
+        chance = sum(p for value, p in flame_distribution(level, class_name, main_stat, context).items() if value >= flame - 1e-9)
+        if chance <= 0:
+            return None
+        craft = SPEC_UP.flame.cost * EOK / chance * SPEC_UP.listing.radiant_flame_cost_share
+        spec = f"기본 옵션 + 추옵 {flame:g}급"
+        note = f"{spec} (불꽃 기댓값 × 1/{round(1 / SPEC_UP.listing.radiant_flame_cost_share)} = {craft / EOK:.1f}억)"
     else:
         return None
     after = [{**other, "item_name": target} if other is item else other for other in items]
@@ -509,11 +525,65 @@ def special_replace_action(row: dict, item: dict, items: list, context: StatCont
     if gain <= 0.05:
         return None
     set_text = ", ".join(f"{set_name} {old}→{new}" for set_name, (old, new) in sorted(changes.items()))
-    return {"axis": UPGRADE_AXIS, "label": to_replace(target), "final_damage": gain * final_damage_per_pct(context), "gain": gain,
-            "model": "listing_linear", "level": level, "pieces": 1, "star": 0, "target_star": 0, "listing_fixed": 0.0, "rank": 30,
+    # 다른 교체 추천과 같은 꼴 ("이름 · 내용(으)로 교체"): 화면은 제목과 겹치는 이름을 떼고 내용만 보여줍니다
+    return {"axis": UPGRADE_AXIS, "label": to_replace(f"{target} · {spec}"), "final_damage": gain * final_damage_per_pct(context), "gain": gain,
+            "model": "listing_linear", "level": level, "pieces": 1, "star": 0, "target_star": 0, "listing_fixed": craft, "rank": 30,
             "price_item": {"name": target, "part": part, "slot": row.get("slot"), "level": level},
-            "detail": f"{note} + 세트 {set_text} ({set_value:+.1f}%p) · 비용 = {target} 시세 (교환 불가라 직접 입력)",
+            "detail": f"{note} + 세트 {set_text} ({set_value:+.1f}%p) · 비용 = {target} 시세 (교환 불가라 직접 입력)" + (" + 추옵 불꽃" if craft else ""),
             "set_change": f"세트 {set_text} ({set_value:+.1f}%p)" if set_text else ""}
+
+
+MITRA = "미트라의 분노"   # 칠흑 엠블렘. 이름은 "미트라의 분노 : <직업군>"
+
+
+def emblem_actions(row: dict, item: dict, items: list, context: StatContext, weapon: WeaponContext | None, standard: dict | None,
+                   class_name: str, main_stat: str, char_level: int) -> list[dict]:
+    """엠블렘 → 직업군의 미트라의 분노(칠흑) 교체. 이미 미트라면 같은 아이템의 상위 매물.
+    등급은 spec_up.toml [[listing.emblem_grades]] (윗잠·에디 줄 합계와 기댓값). 스타포스·추옵·주문서가 없어 비용은 기댓값 그대로이고
+    (fixed_price: 화면이 노작 시세·스타포스를 더하지 않음), 이득·메큘레이터 지수 기준과 세트 변화는 다른 칠흑 교체와 같습니다."""
+    config = SPEC_UP.listing
+    target, current = f"{MITRA} : {job_group(class_name)}", row.get("total_score")
+    if weapon is None or current is None or target not in CATALOG_ITEMS or final_damage_per_pct(context) <= 0:
+        return []
+    same = " ".join((item.get("item_name") or "").split()) == target
+    delta, changes = (None, {}) if same else set_change(items, [{**other, "item_name": target} if other is item else other for other in items])
+    base, level = CATALOG_ITEMS[target].get("base") or {}, CATALOG_ITEMS[target]["level"]
+    std_row = (standard or {}).get("rows", {}).get(row["slot"])
+
+    def value(grade, ctx, wpn):  # 주스탯 %p: 기본 옵션 + 윗잠·에디 줄(공% 환산 ÷ 유효 스탯 1% 의 공% 가치) + 세트 변화
+        lines = [f"{wpn.attack_label} +{grade[kind]['attack']:g}%" for kind in ("pot", "eddy")]
+        lines += [f"몬스터 방어율 무시 +{grade['pot']['ied']:g}%"] if grade["pot"].get("ied") else []
+        return (fixed_option_pct(base, wpn, class_name, main_stat, char_level, True)
+                + sum(convert_weapon_line(line, wpn, char_level)[0] for line in lines) / wpn.stat_pct_unit
+                + (set_fields_pct(delta, ctx, wpn, char_level) if delta else 0.0))
+
+    set_value = set_fields_pct(delta, context, weapon, char_level) if delta else 0.0
+    set_text = ", ".join(f"{name} {old}→{new}" for name, (old, new) in sorted(changes.items()))
+    set_note = f"세트 {set_text} ({set_value:+.1f}%p)" if set_text else ""
+    actions = []
+    for number, grade in enumerate(config.emblem_grades, 1):
+        gain = value(grade, context, weapon) - current
+        if gain <= 0.05:
+            continue
+        index_gain = None
+        if std_row is not None:
+            index_gain = value(grade, standard["context"], standard["weapon"]) - std_row["total_score"]
+            if index_gain < standard["total"] * config.min_index_gain_pct / 100:
+                continue
+        label, ied = weapon.attack_label, grade["pot"].get("ied")
+        spec = f"윗잠 {f'방무 {ied:g}% + ' if ied else ''}{label} {grade['pot']['attack']:g}% · 에디 {label} {grade['eddy']['attack']:g}%"
+        action = {"axis": LISTING_AXIS if same else UPGRADE_AXIS, "label": to_replace(spec if same else f"{target} · {spec}"), "grade": number,
+                  "final_damage": gain * final_damage_per_pct(context), "gain": gain, "model": "listing_linear", "level": level, "pieces": 1,
+                  "star": 0, "target_star": 0, "listing_fixed": grade["cost"] * EOK, "fixed_price": True,
+                  "index_gain": round(index_gain, 1) if index_gain is not None else None,
+                  "detail": " · ".join(filter(None, [f"기대 비용 = 매물 기댓값 {grade['cost']:g}억 (스타포스·추옵·주문서 없음)", set_note])),
+                  "set_change": set_note, "rank": ACCESSORY_TIERS.index(PITCHED) * 10 + number}
+        if not same:
+            action["price_item"] = {"name": target, "part": "엠블렘", "slot": row["slot"], "level": level}
+        actions.append(action)
+    return actions
+
+
 ARMOR_TIERS = ("루타비스", "앱솔랩스", "아케인셰이드", "에테르넬")   # 방어구 계열 순서 (상위 교체 후보는 지금보다 뒤 계열)
 # 교체 우선 구간: 이 계열 아이템에 상위 교체가 있으면 강화(스타포스·잠재·추옵)와 같은 아이템 매물 대신 교체만 추천합니다.
 # 방어구 루타비스·앱솔랩스는 에테르넬로만 바꾸고, 앱솔랩스는 같은 아이템 매물도 추천하지 않습니다.
@@ -587,22 +657,27 @@ def listing_actions(row: dict, item: dict, context: StatContext, class_name: str
                  # 같은 아이템: 그대로인 몫(기본 옵션·익셉셔널)은 지금 행의 값
                  "fixed": {"own": _fixed_of(row.get("detail") or {}), "std": _fixed_of(std_row["detail"]) if std_row else None}}
     path, tier, group = item_tier(item.get("item_name") or "", slot)
-    no_listing = item.get("item_name") in LOWER_HEARTS or (path == "armor" and ARMOR_TIERS[tier] in NO_LISTING_ARMOR)
+    # 타일런트(슈페리얼)는 15성이 한계라 같은 아이템 매물 없이 상위 교체만: 방어구는 도전자의 장비처럼 직업군 에테르넬로, 벨트는 보스 장신구처럼 칠흑으로
+    superior = SCORING.special_items.superior_keyword in (item.get("item_name") or "")
+    no_listing = superior or item.get("item_name") in LOWER_HEARTS or (path == "armor" and ARMOR_TIERS[tier] in NO_LISTING_ARMOR)
     targets = [] if no_listing else [{
         "axis": LISTING_AXIS, "names": [], "pieces": [same_item], "set": {"own": 0.0, "std": 0.0}, "set_text": "",
         "max_grade": SPEC_UP.listing.grade_cap.get(group), "rank": tier, "radiant": group == RADIANT}]
-    challenger_job = job_group(class_name) if CHALLENGER in (item.get("item_name") or "") and slot in ARMOR_SLOTS else None
+    challenger_job = job_group(class_name) if (superior or CHALLENGER in (item.get("item_name") or "")) and slot in ARMOR_SLOTS else None
     if weapon is not None and items is not None and challenger_job:
         # 도전자의 방어구: 직업이 이름에 없으니 직업으로 직업군을 정해 에테르넬로 (루타비스처럼 에테르넬만)
         targets += _upgrade_targets(item, part, slot, f"{CHALLENGER}({challenger_job})", "루타비스", items, context, weapon, standard,
                                     class_name, main_stat, char_level, count_sets, membership)
+    elif weapon is not None and items is not None and superior:
+        targets += _accessory_targets(item, part, slot, "accessory", ACCESSORY_TIERS.index(BOSS), items, context, weapon, standard,
+                                      class_name, main_stat, char_level)
     elif weapon is not None and items is not None and path:
         if path == "armor" and slot in ARMOR_SLOTS:
             targets += _upgrade_targets(item, part, slot, group, ARMOR_TIERS[tier], items, context, weapon, standard, class_name, main_stat,
                                         char_level, count_sets, membership)
         elif path in ("accessory", "heart"):
             targets += _accessory_targets(item, part, slot, path, tier, items, context, weapon, standard, class_name, main_stat, char_level)
-    replace_first = (bool(challenger_job) or (path == "armor" and ARMOR_TIERS[tier] in REPLACE_FIRST_ARMOR)
+    replace_first = (bool(challenger_job) or superior or (path == "armor" and ARMOR_TIERS[tier] in REPLACE_FIRST_ARMOR)
                      or (path == "accessory" and group in (BOSS, DAWN)))
     actions = []
     for target in targets:
@@ -894,8 +969,24 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
         level, part, slot, slots = piece["level"], piece["part"], piece["slot"], piece["slots"]
         column = 0 if level >= 250 else 1
         star_option = starforce_option(level, grade["star"], main_stat, context.sub_names, part)
-        pot, eddy = grade["pot"][column], grade["eddy"][column]
-        pot_cost, eddy_cost = reach_cost("potential", part, level, pot), reach_cost("additional", part, level, eddy)
+        # 모자·장갑 3~6등급은 전용 줄(쿨타임 감소·크리티컬 데미지) + 주스탯% 가 목표 (spec_up.toml part_grades). 줄 환산값은 캐릭터마다 다릅니다
+        special = {} if target.get("radiant") else (config["part_grades"].get(part) or {}).get(str(number)) or {}
+
+        def side(key, ctx):  # (목표 환산 %p, 문구)
+            spec = special.get(key)
+            if not spec or ctx is None:
+                return grade[key][column], f"{grade[key][column]:g}%"
+            stat = spec.get("stat", [0, 0])[column]
+            lines = sum(round((convert_line(line, ctx, char_level) or (0.0, ""))[0], 2) for line in spec.get("lines", []))
+            return lines + stat, " + ".join(filter(None, [spec.get("label"), f"{'스탯 ' if spec.get('label') else ''}{stat:g}%" if stat else ""]))
+
+        (pot, pot_text), (eddy, eddy_text) = side("pot", context), side("eddy", context)
+        std_ctx = (standard or {}).get("context")
+        std_extra = side("pot", std_ctx)[0] + side("eddy", std_ctx)[0] - pot - eddy   # 표준 캐릭터 환산과의 차이 (지수 계산용)
+        # pot.cost: 윗잠 큐브 기댓값을 정한 값 [250제, 200제 이하] (억, 모자·장갑 6등급). 몫(cube_cost_share·pot_cost_share)을 곱하지 않습니다
+        pot_fixed = ((special.get("pot") or {}).get("cost") or [None, None])[column]
+        pot_cost = pot_fixed * EOK if pot_fixed else reach_cost("potential", part, level, pot)
+        eddy_cost = reach_cost("additional", part, level, eddy)
         if star_option is None or pot_cost is None or eddy_cost is None:
             return None
         kind_of_slot = "armor" if slot in ARMOR_SLOTS else "accessory"
@@ -907,7 +998,9 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
             scroll[key] = rule.get("main", 0) * slots
         for key in ("str", "dex", "int", "luk"):
             scroll[key] = scroll.get(key, 0) + rule.get("all_stat", 0) * slots
-        cost = (pot_cost + eddy_cost) * config.cube_cost_share + slots * slot_cost * EOK
+        # pot_cost_share: 등급에 있으면 윗잠 큐브 몫에 한 번 더 곱합니다 (5·6등급, spec_up.toml)
+        cost = ((pot_cost if pot_fixed else pot_cost * grade.get("pot_cost_share", 1) * config.cube_cost_share)
+                + eddy_cost * config.cube_cost_share + slots * slot_cost * EOK)
         flame_share = config.radiant_flame_cost_share if target.get("radiant") else config.flame_cost_share
         add = None
         if piece["has_add"]:
@@ -921,7 +1014,8 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
             cost += SPEC_UP.flame.cost * EOK / chance * flame_share
         if discounted(piece):
             cost *= config.radiant_craft_share
-        return star_option, pot, eddy, scroll, add, cost, f"주문서 {slots}회 × {slot_cost:g}억"
+        scroll_text = f"주문서 {slots}회 × {slot_cost:g}억" + (f" (단, {part} 윗잠 큐브는 정한 값 {pot_fixed:g}억)" if pot_fixed else "")
+        return star_option, pot, eddy, scroll, add, cost, scroll_text, std_extra, f"윗잠 {pot_text} · 에디 {eddy_text}"
 
     def discounted(piece):  # 광휘 4종: 큐브·불꽃·주문서 몫 × radiant_craft_share
         return bool(target.get("radiant")) and piece.get("name") in config.radiant_followup_items
@@ -938,8 +1032,9 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
 
         def value(kind, ctx):
             return target["set"][kind] + sum(piece["fixed"][kind] + pct(star, ctx) + pot + eddy + pct(scroll, ctx)
+                                             + (std_extra if kind == "std" else 0.0)
                                              + (add * ctx.pct_per_flat if add is not None else 0.0)
-                                             for piece, (star, pot, eddy, scroll, add, _, _) in zip(target["pieces"], states))
+                                             for piece, (star, pot, eddy, scroll, add, _, _, std_extra, _) in zip(target["pieces"], states))
         gain = value("own", context) - current
         if gain <= 0.05:
             continue
@@ -948,13 +1043,18 @@ def _grade_actions(target, current, std_row, context, standard, class_name, main
             index_gain = value("std", standard["context"]) - std_row["total_score"]
             if target.get("index_gate", True) and index_gain < standard["total"] * config.min_index_gain_pct / 100:
                 continue
-        _, pot, eddy, _, add, _, _ = states[0]
-        spec = f"{grade['star']}성 · 윗잠 {pot:g}% · 에디 {eddy:g}%" + (f" · 추옵 {add}급" if add is not None else "")
+        _, pot, eddy, _, add, _, _, _, text = states[0]
+        if len(states) > 1:  # 묶음은 부위마다 목표가 달라(모자·장갑 전용) 공통 등급 값으로 적습니다
+            column = 0 if target["pieces"][0]["level"] >= 250 else 1
+            text = f"윗잠 {grade['pot'][column]:g}% · 에디 {grade['eddy'][column]:g}%"
+        spec = f"{grade['star']}성 · {text}" + (f" · 추옵 {add}급" if add is not None else "")
         grade_spec = spec
         if target.get("title") or target["names"]:
             spec = f"{target.get('title') or ' + '.join(target['names'])} · {spec}"
         flame_share = config.radiant_flame_cost_share if target.get("radiant") else config.flame_cost_share
-        craft = (f"잠재·에디 큐브 기댓값 × 1/{round(1 / config.cube_cost_share)}"
+        pot_share = config.cube_cost_share * grade.get("pot_cost_share", 1)
+        craft = ((f"잠재·에디 큐브 기댓값 × 1/{round(1 / config.cube_cost_share)}" if pot_share == config.cube_cost_share else
+                  f"윗잠 큐브 기댓값 × 1/{round(1 / pot_share)} + 에디 큐브 기댓값 × 1/{round(1 / config.cube_cost_share)}")
                  + (f" + 추옵 불꽃 × 1/{round(1 / flame_share)}" if add is not None else "") + " + " + " · ".join(dict.fromkeys(state[6] for state in states)))
         if any(discounted(piece) for piece in target["pieces"]):
             craft = f"({craft}) × {config.radiant_craft_share:g}"
@@ -1183,8 +1283,8 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
                    exclude_names=(), damage_total: float = 0.0, weapon: WeaponContext | None = None, standard: dict | None = None) -> dict:
     """진단 행마다 축별 강화 행동(row["spec_up"], 효율 내림차순)을 붙이고 전체 상위 행동을 돌려줍니다.
     items 는 진단한 아이템 전체(예비 특수 반지 포함)입니다.
-    도전자의 장비·무기류·특수 장비·놀장·이벤트 반지(exclude_names)는 제외하고, 슈페리얼은 스타포스를 빼고 계산합니다.
-    무기는 소울 증폭만 봅니다(weapon 이 있을 때)."""
+    무기류·특수 장비·놀장·이벤트 반지(exclude_names)는 제외하고, 도전자의 장비와 슈페리얼(타일런트)은 강화 없이 교체만 추천합니다.
+    무기는 소울 증폭만, 엠블렘은 미트라의 분노 교체만 봅니다(weapon 이 있을 때)."""
     from app.calculator import max_starforce  # 순환 import 방지
 
     by_slot = {item.get("item_equipment_slot"): item for item in items}
@@ -1205,8 +1305,9 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
         row["spec_up"] = []
         # Exclude every upgrade axis, including seed rings, without removing
         # equipped stats from the character's baseline or changing item scores.
-        if "도전자의" in (row.get("name") or "") or "도전자의" in ((item or {}).get("item_name") or ""):
-            # 도전자의 장비는 강화 추천 없이 매물 교체만 (방어구·장신구)
+        names = (row.get("name") or "", (item or {}).get("item_name") or "")
+        if any("도전자의" in name or superior_keyword in name for name in names):
+            # 도전자의 장비와 타일런트(슈페리얼, 15성이 한계)는 강화 추천 없이 교체만 (방어구·장신구). 교체가 없으면 추천도 없습니다
             if item and not row.get("is_wse") and not row.get("is_special"):
                 row["spec_up"] = [finish(a) for a in replace_first_only(
                     listing_actions(row, item, context, class_name, main_stat, char_level, cube_memo, standard, weapon, items))]
@@ -1231,19 +1332,20 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
                 action = soul_action(item, row["level"], context, weapon, char_level, damage_total)
                 row["spec_up"] = [finish(action)] if action else []
                 count += len(row["spec_up"])
+            elif item and row["slot"] == "엠블렘" and not any(k in row["name"] for k in exclude_names):
+                row["spec_up"] = [finish(a) for a in emblem_actions(row, item, items, context, weapon, standard, class_name, main_stat, char_level)]
+                count += len(row["spec_up"])
             continue
         level, part, slot, name = row["level"], row["part"], row["slot"], row["name"]
-        superior = superior_keyword in name
         actions = []
-        if not superior and item.get("starforce_scroll_flag") != "사용":
+        if item.get("starforce_scroll_flag") != "사용":
             star = int(item.get("starforce") or 0)
-            cap = min(max_starforce(level, name, superior), starforce_recommendation_cap(name))
+            cap = min(max_starforce(level, name), starforce_recommendation_cap(name))
             actions += starforce_steps(name, part, slot, level, star, cap, class_name, main_stat, context)
         benchmarks = (row.get("scoring_basis") or {}).get("benchmarks") or {}
         for kind, key in (("potential", "pot"), ("additional", "pot_additional")):
             actions += potential_actions(item, kind, part, level, context, char_level, benchmarks.get(key), cube_memo)
-        if not superior:
-            actions += listing_actions(row, item, context, class_name, main_stat, char_level, cube_memo, standard, weapon, items)
+        actions += listing_actions(row, item, context, class_name, main_stat, char_level, cube_memo, standard, weapon, items)
         if "add" in (row.get("detail") or {}) and item.get("item_add_option"):
             floor = next(entry[0] for entry in SCORING.add_option.flame.bands if level >= entry[0])
             if floor not in flame_memo:

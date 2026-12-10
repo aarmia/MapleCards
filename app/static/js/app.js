@@ -94,6 +94,7 @@ document.addEventListener('alpine:init', () => {
         // 시세 입력 중에는 카드 순서를 고정하고 비용·효율만 바로 바꿉니다. 순서가 바뀌어 카드가 움직이면 입력칸 포커스가 풀리기 때문입니다.
         specUpFrozen: null,
         specUpFreezeToken: 0,
+        specUpBudget: '',  // 보유 메소(억). 넣으면 이 메소 안에서 할 수 있는 추천만 담습니다
         // 장비창 배치 [슬롯, 열, 행]. 7열 격자: 1·2열 왼쪽 블록, 3~5열 캐릭터(1~4행)와 무기류(5행), 6·7열 오른쪽 블록.
         // 슬롯 이름은 넥슨 응답의 item_equipment_slot 과 같고, 칭호는 장비창에 보이지 않습니다.
         equipLayout: [
@@ -357,7 +358,8 @@ document.addEventListener('alpine:init', () => {
                     const clean = Math.round(this.specUpPrice(priced) * 1e8);
                     return clean + this.starforceCost(level, clean, 0, action.target_star);
                 };
-                cost = action.price_items  // 서로 다른 아이템 묶음(광휘 반지 + 죽음의 맹세)은 아이템마다 노작 시세
+                cost = action.fixed_price ? action.listing_fixed  // 엠블렘: 매물 기댓값이 곧 비용 (노작·스타포스 없음)
+                    : action.price_items  // 서로 다른 아이템 묶음(광휘 반지 + 죽음의 맹세)은 아이템마다 노작 시세
                     ? action.price_items.reduce((sum, item) => sum + craft({ price_item: item }, item.level), 0) + action.listing_fixed
                     : craft(action, action.level) * (action.pieces || 1) + action.listing_fixed;
             }
@@ -367,7 +369,19 @@ document.addEventListener('alpine:init', () => {
 
         // 화면에 보이는 목록: 시세 입력 중이면 고정한 순서 그대로 비용만 다시 계산, 아니면 전체를 다시 정렬
         specUpVisibleActions() {
-            return this.specUpFrozen ? this.specUpFrozen.map(action => this.priceAction(action)) : this.specUpActions();
+            const reprice = action => action.parts ? this.mergeParts(action.parts.map(part => this.priceAction(part))) : this.priceAction(action);
+            return this.specUpFrozen ? this.specUpFrozen.map(reprice) : this.specUpActions(false, this.specUpBudgetMeso());
+        },
+
+        specUpBudgetMeso() {
+            const eok = Number(this.specUpBudget);
+            return eok > 0 ? eok * 1e8 : null;
+        },
+
+        // 예산 계획 요약: 담은 추천의 기대 비용 합과 최종뎀. 최종뎀은 단순 곱이라 추천끼리 겹치는 효과는 반영하지 않은 근사입니다.
+        specUpPlan(actions) {
+            return { cost: actions.reduce((sum, a) => sum + a.cost, 0),
+                final_damage: 100 * (actions.reduce((rate, a) => rate * (1 + a.final_damage / 100), 1) - 1) };
         },
 
         freezeSpecUp(actions) {
@@ -395,7 +409,7 @@ document.addEventListener('alpine:init', () => {
             return text !== '' && text !== '.' && Number.isFinite(Number(text));
         },
 
-        specUpActions(raw = false) {
+        specUpActions(raw = false, budget = null) {
             if (!this.report?.results) return [];
             const unit = this.report.spec_up?.unit || 1e10;
             const rows = [];
@@ -404,9 +418,11 @@ document.addEventListener('alpine:init', () => {
             }
             for (const action of this.report.spec_up?.symbols || []) rows.push(this.priceAction(action, unit));
             if (raw) return rows;
+            const planning = budget != null;
             // 매물 교체는 아이템마다 효율이 가장 좋은 등급 하나만 남깁니다 (시세에 따라 바뀌므로 화면에서 고릅니다).
+            // 예산 계획은 모든 등급을 후보로 둡니다: 가장 좋은 등급을 못 사도 더 싼 등급은 살 수 있습니다.
             const bestListing = {};
-            for (const a of rows) {
+            for (const a of planning ? [] : rows) {
                 if (a.listing_fixed === undefined) continue;
                 const key = a.item.slot + a.axis + (a.slots ? a.slots.length : '') + (a.price_item ? a.price_item.name : '');  // 매물·상위 교체(목표 아이템별)·묶음 크기를 따로
                 const kept = bestListing[key];
@@ -414,7 +430,7 @@ document.addEventListener('alpine:init', () => {
             }
             for (let i = rows.length - 1; i >= 0; i--) {
                 const key = rows[i].item.slot + rows[i].axis + (rows[i].slots ? rows[i].slots.length : '') + (rows[i].price_item ? rows[i].price_item.name : '');
-                if (rows[i].listing_fixed !== undefined && bestListing[key] !== rows[i]) rows.splice(i, 1);
+                if (!planning && rows[i].listing_fixed !== undefined && bestListing[key] !== rows[i]) rows.splice(i, 1);
             }
             // 같은 아이템의 스타포스는 낮은 성부터: 슬롯별 대기열의 맨 앞만 고를 수 있습니다.
             // 광휘 교체 뒤 스타포스(after_chain)는 지금 아이템과 따로 줄을 섭니다
@@ -424,22 +440,40 @@ document.addEventListener('alpine:init', () => {
             for (const queue of Object.values(queues)) queue.sort((a, b) => a.star - b.star);
             const pending = new Set(rows), result = [], pickedChains = new Set();
             const slotsOf = a => a.slots || [a.item.slot];
+            let remaining = budget ?? Infinity;
+            // 후보 a 를 지금 고를 때의 효율. 예산 계획에서 교체를 고르면 그 칸에 이미 담은 추천(강화·낮은 교체)은 버리게 되므로,
+            // 교체는 그 비용을 돌려받고 그 이득을 뺀 순비용·순이득으로 봅니다. 강화보다 싸고 더 좋은 교체(순비용 ≤ 0)는 바로 대신합니다.
+            // 남은 메소로 못 하면 null. 그 뒤에 서는 단계(같은 아이템의 다음 성, 광휘 순서)는 아래 대기 규칙으로 함께 막힙니다.
+            const offer = a => {
+                const over = planning && a.listing_fixed !== undefined
+                    ? result.filter(p => !p.after_chain && slotsOf(p).some(slot => slotsOf(a).includes(slot))) : [];
+                if (!over.length) return a.cost <= remaining ? { over, damage: a.final_damage, efficiency: a.damage_efficiency } : null;
+                // shortcut: 광휘 순서 교체와 묶음 교체의 일부만 덮는 교체는 되돌리는 계산을 하지 않고 후보에서 뺍니다. 그런 조합이 실제로 아쉬우면 묶음 단위 환불을 추가합니다.
+                if (over.some(p => p.chain || !slotsOf(p).every(slot => slotsOf(a).includes(slot)))) return null;
+                const cost = a.cost - over.reduce((sum, p) => sum + p.cost, 0);
+                const damage = 100 * ((1 + a.final_damage / 100) / over.reduce((rate, p) => rate * (1 + p.final_damage / 100), 1) - 1);
+                return damage > 0 && cost <= remaining ? { over, damage, efficiency: cost > 0 ? damage / (cost / unit) : Infinity } : null;
+            };
             while (pending.size) {
-                let action = null;
+                let action = null, best = null;
                 for (const a of pending) {
                     if (a.axis === '스타포스' && queues[queue(a)][0] !== a) continue;
                     if (a.chain && [...pending].some(p => p.chain && p.chain < a.chain)) continue;  // 광휘는 정해진 순서대로
                     if (a.after_chain && !pickedChains.has(a.after_chain)) continue;  // 그 광휘 교체를 고른 뒤에만
-                    if (!action || a.damage_efficiency > action.damage_efficiency) action = a;
+                    const now = offer(a);
+                    if (now && (!best || now.efficiency > best.efficiency
+                        || (now.efficiency === best.efficiency && now.efficiency === Infinity && now.damage > best.damage))) { action = a; best = now; }
                 }
                 if (!action) break;
                 pending.delete(action);
+                for (const p of best.over) { result.splice(result.indexOf(p), 1); remaining += p.cost; }
+                remaining -= action.cost;
                 if (action.chain) pickedChains.add(action.chain);
                 // 교체(매물·상위)를 추천했으면, 그 칸의 이후 추천은 더 높은 수준의 교체만 남깁니다 (지금 아이템 강화·낮은 매물 숨김)
                 if (action.listing_fixed !== undefined) {
                     // 같은 아이템(예: 광휘 반지)은 한 칸에만: 다른 칸의 같은 목표 교체는 빼고 남은 후보로 추천합니다
                     const target = !action.bundle && action.price_item ? action.price_item.name : null;
-                    if (target) for (const p of [...pending]) if (p.price_item && p.price_item.name === target && !p.bundle && !p.after_chain) pending.delete(p);
+                    if (target) for (const p of [...pending]) if (p.price_item && p.price_item.name === target && !p.bundle && !p.after_chain && p.item.slot !== action.item.slot) pending.delete(p);
                     const covered = new Set(slotsOf(action));
                     for (const p of [...pending]) {
                         if (p.after_chain) continue;  // 광휘 교체 뒤 스타포스는 그 교체가 남아 있는 동안 유지
@@ -449,25 +483,66 @@ document.addEventListener('alpine:init', () => {
                     }
                 }
                 if (action.axis === '스타포스') queues[queue(action)].shift();
-                const symbol = !!action.item.symbol;  // 심볼도 같은 심볼의 연속 레벨을 합칩니다 (낮은 레벨이 더 싸서 먼저 뽑힙니다)
                 const previous = result[result.length - 1];
-                if (previous && (action.axis === '스타포스' || symbol) && previous.axis === action.axis
-                    && previous.item.slot === action.item.slot && previous.target_star === action.star
-                    && (previous.after_chain || 0) === (action.after_chain || 0)) {
-                    const perPct = previous.stat_conversion || this.report.spec_up?.final_damage_per_pct || previous.final_damage / previous.gain;
-                    previous.final_damage = 100 * ((1 + previous.final_damage / 100) * (1 + action.final_damage / 100) - 1);
-                    previous.gain = previous.final_damage / perPct;
-                    previous.cost += action.cost;
-                    previous.target_star = action.target_star;
-                    previous.label = (previous.prefix || '') + previous.star + '→' + previous.target_star + (symbol ? '레벨' : '성');
-                    if (symbol) previous.stat_gain += action.stat_gain;
-                    if (previous.index_gain != null || action.index_gain != null)
-                        previous.index_gain = Math.round(((previous.index_gain || 0) + (action.index_gain || 0)) * 10) / 10;
-                    previous.efficiency = previous.gain / (previous.cost / unit);
-                    previous.damage_efficiency = previous.final_damage / (previous.cost / unit);
-                } else result.push({ ...action });
+                if (!(previous && this.joinStep(previous, action, unit))) result.push({ ...action });
             }
-            return result;
+            if (!planning) return result;
+            // 예산 계획은 같은 아이템의 추천을 한 카드로 묶습니다 (바꿀 아이템이 다르면 따로, 여러 칸을 한꺼번에 바꾸는 추천은 그대로)
+            const groups = new Map();
+            for (const a of result) {
+                const key = a.swaps?.length > 1 ? a : a.item.slot + '|' + (this.specTarget(a) || '');
+                const parts = groups.get(key) || groups.set(key, []).get(key);
+                if (!parts.some(part => this.joinStep(part, a, unit))) parts.push({ ...a });  // 떨어져 뽑힌 이어지는 성·레벨도 한 줄로
+            }
+            return [...groups.values()].map(parts => this.mergeParts(parts, unit));
+        },
+
+        // 같은 아이템의 이어지는 단계(스타포스 성, 심볼 레벨)면 action 을 previous 에 합치고 true 를 돌려줍니다.
+        // 낮은 단계가 더 싸서(심볼) 또는 대기열 규칙으로(스타포스) 항상 낮은 단계가 먼저 옵니다.
+        joinStep(previous, action, unit) {
+            const symbol = !!action.item.symbol;
+            if (!(action.axis === '스타포스' || symbol) || previous.axis !== action.axis || previous.item.slot !== action.item.slot
+                || previous.target_star !== action.star || (previous.after_chain || 0) !== (action.after_chain || 0)) return false;
+            const perPct = previous.stat_conversion || this.report.spec_up?.final_damage_per_pct || previous.final_damage / previous.gain;
+            previous.final_damage = 100 * ((1 + previous.final_damage / 100) * (1 + action.final_damage / 100) - 1);
+            previous.gain = previous.final_damage / perPct;
+            previous.cost += action.cost;
+            previous.target_star = action.target_star;
+            previous.label = (previous.prefix || '') + previous.star + '→' + previous.target_star + (symbol ? '레벨' : '성');
+            if (symbol) previous.stat_gain += action.stat_gain;
+            if (previous.index_gain != null || action.index_gain != null)
+                previous.index_gain = Math.round(((previous.index_gain || 0) + (action.index_gain || 0)) * 10) / 10;
+            previous.efficiency = previous.gain / (previous.cost / unit);
+            previous.damage_efficiency = previous.final_damage / (previous.cost / unit);
+            return true;
+        },
+
+        // 요약 모달의 줄: 카드마다 아이콘·이름·강화(교체) 내용만. 여러 칸을 한꺼번에 바꾸는 추천은 칸마다 한 줄. replace = 교체하는 아이템
+        specUpPlanRows(actions) {
+            return actions.flatMap(action => {
+                const replace = (action.parts || [action]).some(part => part.listing_fixed !== undefined);
+                // 교체 줄은 축 이름에 이미 '교체'가 있어 끝의 '(으)로 교체'를 뗍니다 ("상위 교체: 22성 · 윗잠 33% …")
+                const text = (action.parts || [action]).map(part => part.listing_fixed !== undefined
+                    ? part.axis + ': ' + (this.specActionLabel(part) || '').replace(/(으)?로 교체$/, '')
+                    : (part.axis + ' ' + (this.specActionLabel(part) || '')).trim()).join(' · ');
+                return action.swaps?.length > 1
+                    ? action.swaps.map(swap => ({ icon: swap.icon || action.item.icon, name: swap.to, text, replace }))
+                    : [{ icon: action.icon || action.item.icon, name: this.specTarget(action) || action.item.name, text, replace }];
+            });
+        },
+
+        // 한 아이템의 추천 여러 개를 카드 하나로: 비용은 합, 최종뎀은 곱, 주스탯% 환산은 합. 카드의 줄·시세 입력은 parts 로 그립니다.
+        // 줄 순서는 뽑힌 순서가 아니라 종류 순서로 고정합니다 (카드마다 같은 모양): 교체 → 스타포스 → 윗잠재 → 에디셔널 → 추가옵션 → 그 외
+        mergeParts(parts, unit = this.report?.spec_up?.unit || 1e10) {
+            if (parts.length === 1) return parts[0];
+            const order = part => (['매물 교체', '상위 교체', '스타포스', '윗잠재', '에디셔널', '추가옵션'].indexOf(part.axis) + 7) % 7;
+            parts = [...parts].sort((a, b) => order(a) - order(b));
+            const cost = parts.reduce((sum, part) => sum + part.cost, 0), gain = parts.reduce((sum, part) => sum + part.gain, 0);
+            const final_damage = 100 * (parts.reduce((rate, part) => rate * (1 + part.final_damage / 100), 1) - 1);
+            const indexed = parts.filter(part => part.index_gain != null);
+            return { ...parts[0], parts, cost, gain, final_damage, efficiency: cost > 0 ? gain / (cost / unit) : 0,
+                damage_efficiency: cost > 0 ? final_damage / (cost / unit) : 0,
+                index_gain: indexed.length ? Math.round(indexed.reduce((sum, part) => sum + part.index_gain, 0) * 10) / 10 : null };
         },
 
         formatEfficiency(value) {

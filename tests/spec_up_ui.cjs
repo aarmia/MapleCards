@@ -170,3 +170,57 @@ assert.equal(JSON.stringify(ranked.map(a => [a.item.slot, a.label || '', a.cost]
 assert.ok(Math.abs(ranked[0].final_damage - 2.01) < 1e-9);
 assert.equal(app.specActionNote(ranked[0]), '주스탯 +400 (% 미적용)');
 console.log('symbol upgrades rank and merge: OK');
+
+// 예산 계획: 효율 순으로 담되 남은 메소로 못 하는 추천은 건너뛰고, 그 아이템의 다음 성도 함께 빠집니다
+const sf = (star, final_damage) => ({axis: '스타포스', star, target_star: star + 1, level: 140, gain: 1, final_damage});
+app.report = {spec_up: {unit: 1e10}, results: [
+    {slot: 'a', name: '처음 보는 반지', part: '반지', level: 140, spec_up: [sf(17, 9), sf(18, 9), sf(19, 9)]},
+    {slot: 'b', name: 'B', spec_up: [{axis: '잠재', gain: 1, final_damage: 1, cost: 1e8}]},
+]};
+const stepCost = star => app.starforceCost(140, 1e7, star, star + 1);
+const plan = app.specUpActions(false, stepCost(17) + stepCost(18) + 1e8);  // 19→20성 은 못 함
+assert.equal(JSON.stringify(plan.map(a => [a.item.slot, a.label || ''])), JSON.stringify([['a', '17→19성'], ['b', '']]));
+const summary = app.specUpPlan(plan);
+assert.ok(Math.abs(summary.cost - (stepCost(17) + stepCost(18) + 1e8)) < 1e-3);
+assert.ok(Math.abs(summary.final_damage - 100 * (1.09 * 1.09 * 1.01 - 1)) < 1e-9);
+assert.equal(JSON.stringify(app.specUpActions(false, stepCost(17) - 1).map(a => a.item.slot)), JSON.stringify(['b']));  // 첫 성을 못 하면 뒤 성도 없음
+app.specUpBudget = '0.5';
+assert.equal(app.specUpBudgetMeso(), 5e7);
+app.specUpBudget = '';
+assert.equal(app.specUpBudgetMeso(), null);
+console.log('budget plan: OK');
+
+// 예산 계획은 같은 아이템의 추천을 한 카드로 묶고(떨어져 뽑힌 이어지는 성도 한 줄), 시세를 바꿔 다시 매겨도 합계가 맞습니다
+app.report = {spec_up: {unit: 1e10}, results: [
+    {slot: 'a', name: '처음 보는 반지', part: '반지', level: 140, spec_up: [sf(17, 9), sf(18, 1), {axis: '윗잠재', gain: 1, final_damage: 5, cost: 1e8}]},
+    {slot: 'b', name: 'B', spec_up: [{axis: '에디셔널', gain: 1, final_damage: 3, cost: 1e8}]},
+]};
+const cards = app.specUpActions(false, 1e12);
+assert.equal(JSON.stringify(cards.map(c => [c.item.slot, (c.parts || [c]).map(part => part.label || part.axis)])),
+    JSON.stringify([['a', ['17→19성', '윗잠재']], ['b', ['에디셔널']]]));  // 18→19성은 B 뒤에 뽑혀도 같은 줄. 줄은 뽑힌 순서(윗잠재 먼저)가 아니라 종류 순서
+assert.ok(Math.abs(cards[0].cost - (stepCost(17) + stepCost(18) + 1e8)) < 1e-3);
+assert.ok(Math.abs(cards[0].final_damage - 100 * (1.09 * 1.01 * 1.05 - 1)) < 1e-9);
+app.specUpFrozen = cards;
+assert.ok(Math.abs(app.specUpVisibleActions()[0].cost - cards[0].cost) < 1e-3);
+app.specUpFrozen = null;
+assert.equal(JSON.stringify(app.specUpPlanRows(cards).map(row => [row.name, row.text])),
+    JSON.stringify([['처음 보는 반지', '스타포스 17→19성 · 윗잠재'], ['B', '에디셔널']]));  // 요약 모달의 줄
+console.log('budget plan merges one item into one card: OK');
+
+// 강화를 먼저 담았더라도, 그 강화를 버리고 교체하는 쪽이 순비용 대비 더 좋으면 교체로 바꾸고 강화 비용은 돌려받습니다
+const listing = (final_damage, fixed, rank) => ({axis: '매물 교체', label: '교체 ' + rank, gain: 1, final_damage, level: 140, pieces: 1, star: 0, target_star: 0, listing_fixed: fixed - 1e7, rank});
+app.report = {spec_up: {unit: 1e10}, results: [
+    {slot: 'a', name: '처음 보는 반지', part: '반지', level: 140, spec_up: [
+        {axis: '윗잠재', gain: 1, final_damage: 2, cost: 1e9},      // 100억당 20%: 가장 먼저 담김
+        {axis: '에디셔널', gain: 1, final_damage: 1, cost: 5e9},    // 100억당 2%
+        listing(4, 4e9, 2),                                          // 혼자서는 100억당 10%, 윗잠재를 버리면 순비용 30억에 +1.96%
+        listing(9, 40e9, 5)]},                                       // 예산 밖
+]};
+const swapped = app.specUpActions(false, 6e9);
+assert.equal(JSON.stringify(swapped.map(c => [c.label, c.cost])), JSON.stringify([['교체 2', 4e9]]));
+assert.equal(app.specUpPlanRows(swapped)[0].replace, true);  // 요약 모달에서 교체 줄로 구분
+assert.equal(app.specUpPlanRows([{...swapped[0], label: '추옵 205급으로 교체'}])[0].text, '매물 교체: 추옵 205급');  // '교체'를 두 번 적지 않음
+assert.equal(app.specUpPlanRows(cards)[0].replace, false);
+assert.equal(app.specUpActions(false, 3e9).map(c => c.axis).join(), '윗잠재');  // 교체할 메소가 안 되면 강화 그대로
+assert.equal(app.priceAction({listing_fixed: 250e8, fixed_price: true, gain: 1, final_damage: 1, level: 200, target_star: 0, item: {name: '엠블렘'}}).cost, 250e8);  // 엠블렘: 기댓값이 곧 비용
+console.log('budget plan swaps upgrades for a better replacement: OK');
