@@ -72,6 +72,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('meculatorApp', () => ({
         nickname: '',
         favorites: [],  // 즐겨찾기한 닉네임. 이 브라우저(localStorage)에만 저장하고 서버로 보내지 않습니다
+        favoritesFull: false,  // 10개가 찬 채로 더 넣으려 했을 때 경고 문구를 띄웁니다
         report: null,
         loading: false,
         errorMessage: '',
@@ -227,6 +228,7 @@ document.addEventListener('alpine:init', () => {
             this.errorMessage = '';
             this.errorStatus = null;
             this.errorCode = null;
+            this.favoritesFull = false;
             this.viewMode = 'equip';
             this.startStatusPolling();
 
@@ -858,11 +860,13 @@ document.addEventListener('alpine:init', () => {
             } catch (e) { this.favorites = []; }
         },
 
-        // 있으면 빼고 없으면 넣습니다. 10개가 차면 더 넣지 않습니다 (버튼도 꺼집니다).
+        // 있으면 빼고 없으면 넣습니다. 10개가 차면 더 넣지 않고 경고 문구만 띄웁니다.
         toggleFavorite(name) {
             if (!name) return;
             const kept = this.favorites.filter(saved => saved !== name);
-            if (kept.length === this.favorites.length && kept.length < 10) kept.push(name);
+            this.favoritesFull = kept.length === this.favorites.length && kept.length >= 10;
+            if (this.favoritesFull) return;
+            if (kept.length === this.favorites.length) kept.push(name);
             this.favorites = kept;
             try { localStorage.setItem('favorites', JSON.stringify(kept)); } catch (e) { /* 저장 불가(사생활 보호 모드 등) */ }
         },

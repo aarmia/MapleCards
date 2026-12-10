@@ -231,7 +231,9 @@ app.toggleFavorite('가');
 for (let n = 0; n < 12; n++) app.toggleFavorite('캐릭' + n);
 assert.equal(app.favorites.length, 10);
 assert.equal(app.favorites.includes('캐릭9'), false);  // 11번째부터는 담지 않음
+assert.equal(app.favoritesFull, true);  // 대신 경고 문구
 app.toggleFavorite('가');
+assert.equal(app.favoritesFull, false);
 assert.equal(app.favorites.join(), 'abcdefghi'.split('').map((_, n) => '캐릭' + n).join());
 const reopened = factory();
 reopened.loadFavorites();
