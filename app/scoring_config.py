@@ -78,13 +78,6 @@ def validate(data: dict, spec: dict, source: str) -> None:
             raise ConfigError(f"{source}.{key}: 타입이 잘못되었습니다 ({type(value).__name__})")
 
 
-def _int_keyed(table: dict, source: str) -> dict:
-    try:
-        return {int(key): value for key, value in table.items()}
-    except ValueError as exc:
-        raise ConfigError(f"{source}: 키는 정수(아이템 레벨)여야 합니다") from exc
-
-
 _CLASSES_SPEC = {
     "main_stat": dict, "special": dict, "switchable": dict, "default": str,
     "secondary_stat": dict, "secondary_stat_overrides": dict, "archer_classes": list, "stat_weight": dict,

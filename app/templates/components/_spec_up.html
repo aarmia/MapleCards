@@ -26,11 +26,13 @@
         <button type="button" @click="planOpen = true"
                 class="mt-3 w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-black text-white shadow-sm hover:bg-emerald-700 break-keep"
                 x-text="planned ? '예산 수정 · 보유 메소 ' + specUpBudget + '억' : '보유 메소로 예산 계획 짜기'"></button>
-        <div x-show="planned && specActions.length" class="mt-2 flex items-center gap-2 bg-emerald-50 rounded-lg p-3">
-            <p class="flex-1 text-sm font-black text-emerald-700 break-keep"
+        <div x-show="planned && specActions.length" class="mt-2 flex flex-wrap items-center gap-2 bg-emerald-50 rounded-lg p-3">
+            <p class="w-full sm:w-auto sm:flex-1 text-sm font-black text-emerald-700 break-keep"
                x-text="'추천 ' + specActions.length + '개 · 기대 비용 ' + formatMeso(specUpPlan(specActions).cost) + ' (남는 메소 ' + formatMeso(Math.max(0, (specUpBudgetMeso() || 0) - specUpPlan(specActions).cost)) + ') · 최종뎀 약 +' + specUpPlan(specActions).final_damage.toFixed(2) + '%'"></p>
             <button type="button" @click="planOpen = true"
-                    class="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-black text-white hover:bg-emerald-700">요약 보기</button>
+                    class="flex-1 sm:flex-none shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-black text-white hover:bg-emerald-700">요약 보기</button>
+            <button type="button" @click="specUpBudget = ''"
+                    class="flex-1 sm:flex-none shrink-0 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-black text-rose-600 hover:bg-rose-100">초기화</button>
         </div>
         <p x-show="planned && specActions.length" class="mt-1 text-[11px] font-medium text-slate-400 break-keep">
             기대 비용은 평균이라 스타포스·잠재·추가옵션은 실제로 더 들 수 있습니다. 최종뎀 합계는 추천별 증가율을 곱한 근사입니다.</p>
@@ -47,7 +49,7 @@
     <p x-show="!specActions.length && planned" class="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-4">이 메소 안에서 할 수 있는 추천이 없습니다. 예산을 늘리거나 지우면 추천이 보입니다.</p>
     <p x-show="!specActions.length && !planned" class="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-4">추천할 강화가 없습니다. 무기는 소울 증폭만, 보조무기·엠블렘·일반 특수 장비는 미지원이며, 시드링은 리레·컨티 4→5·5→6레벨만 지원합니다.</p>
 
-    <template x-for="(action, index) in specActions.slice(0, planned ? specActions.length : specUpExpanded ? (report?.spec_up?.max || 50) : (report?.spec_up?.limit || 5))" :key="action.item.slot + action.axis + (action.variant || '') + (action.target_star || '') + (action.after_chain || '')">
+    <template x-for="(action, index) in specActions.slice(0, planned ? specActions.length : specUpCount(specActions.length))" :key="action.item.slot + action.axis + (action.variant || '') + (action.target_star || '') + (action.after_chain || '')">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm animate-fade-in">
             <div class="flex flex-wrap md:flex-nowrap items-start gap-3">
                 <div x-show="!(action.swaps?.length > 1)" @click="action.item.symbol || openItemDetail(action.item)" class="relative p-1.5 rounded-2xl cursor-pointer hover:scale-110 transition-transform active:scale-95 shrink-0"
@@ -207,12 +209,12 @@
         </div>
     </template>
 
-    <p x-show="!planned && specUpExpanded && specActions.length > (report?.spec_up?.max || 50)"
+    <p x-show="!planned && specActions.length > specUpCap(specActions.length) && specUpCount(specActions.length) >= specUpCap(specActions.length)"
        class="text-center text-sm font-bold text-slate-400 py-2">너무나도 먼 미래입니다...</p>
 
-    <button type="button" x-show="!planned && specActions.length > (report?.spec_up?.limit || 5)" @click="specUpExpanded = !specUpExpanded"
+    <button type="button" x-show="!planned && specActions.length > (report?.spec_up?.limit || 5)" @click="specUpMore(specActions.length)"
             class="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50"
-            x-text="specUpExpanded ? '접기' : '전체 ' + Math.min(specActions.length, report?.spec_up?.max || 50) + '개 보기'"></button>
+            x-text="specUpCount(specActions.length) >= specUpCap(specActions.length) ? '접기' : '20개 더 보기 (' + specUpCount(specActions.length) + ' / ' + specUpCap(specActions.length) + ')'"></button>
     <!-- 예산 계획 창: 보유 메소 입력 + 담은 추천을 아이콘·이름·강화(교체) 내용만으로 한눈에.
          열려 있는 동안 뒤 화면은 스크롤을 잠급니다 (아이템 상세 창과 같은 방식, app.js showDetail).
          body 로 옮겨 그립니다: 위쪽 요소에 애니메이션 변형이 있어 그 안에서는 fixed 가 화면이 아니라 그 요소 기준이 됩니다 -->

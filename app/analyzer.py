@@ -556,20 +556,6 @@ def select_preset_items(item_data, preset_idx):
     return items or item_data.get("item_equipment", [])
 
 
-def _preset_main_flat_delta(equipped, selected, main_stat):
-    """API 장비 합계의 고정 주스탯 차이만 투영합니다. 특수 직업은 기존 추정을 유지합니다."""
-    if not equipped or not selected or main_stat not in ("str", "dex", "int", "luk"):
-        return 0.0
-    def total(items):
-        return sum(float((item.get("item_total_option") or {}).get(main_stat) or 0)
-                   for item in items)
-    # 한쪽 응답에 합계가 없으면 누락을 스탯 감소로 오인하지 않습니다.
-    if not all(main_stat in (item.get("item_total_option") or {})
-               for item in [*equipped, *selected]):
-        return 0.0
-    return total(selected) - total(equipped)
-
-
 def build_report(character_name, basic_info, item_data, stat_data, unsupported=None, extras=None):
     """기본정보·장비·스탯 응답으로 진단 결과 전체를 만듭니다.
 

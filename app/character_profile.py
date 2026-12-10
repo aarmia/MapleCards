@@ -146,10 +146,6 @@ def _gear_attack_pct_sources(items, main_stat):
     return totals
 
 
-def _gear_attack_pct(items, main_stat):
-    return sum(_gear_attack_pct_sources(items, main_stat).values())
-
-
 def _estimated_exempt(char_level: int) -> float:
     bands = POTENTIAL.exempt_estimate.bands
     return float(next((value for limit, value in bands if char_level <= limit), bands[-1][1]))

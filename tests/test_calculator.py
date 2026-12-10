@@ -4,7 +4,6 @@ from collections import Counter
 from dataclasses import replace
 
 from app.analyzer import (
-    _preset_main_flat_delta,
     build_report,
     evaluate_equipment,
     unsupported_registry,
@@ -19,7 +18,6 @@ from app.calculator import (
     starforce_option,
 )
 from app.character_profile import (
-    _gear_attack_pct,
     _gear_attack_pct_sources,
     _hexa_main_stat,
     build_character_profile,
@@ -30,14 +28,6 @@ from app.scoring_config import CLASSES, POTENTIAL
 
 
 class PotentialOptionTests(unittest.TestCase):
-    def test_preset_flat_delta_handles_missing_and_special_stats(self):
-        self.assertEqual(_preset_main_flat_delta([{}], [{"item_total_option": {"luk": "100"}}], "luk"), 0)
-        self.assertEqual(_preset_main_flat_delta([], [{"item_total_option": {"luk": "100"}}], "luk"), 0)
-        self.assertEqual(_preset_main_flat_delta([{"item_total_option": {"hp": "100"}}],
-                                                [{"item_total_option": {"hp": "200"}}], "hp"), 0)
-        self.assertEqual(_preset_main_flat_delta([{"item_total_option": {"luk": "200"}}],
-                                                [{"item_total_option": {"luk": "100"}}], "luk"), -100)
-
     def test_preset_flat_main_stat_corrects_level_option_overestimate(self):
         from unittest.mock import patch
         equipped = {"item_total_option": {"luk": "4311"}, "potential_option_1": "LUK +557%"}
@@ -87,19 +77,19 @@ class PotentialOptionTests(unittest.TestCase):
                   "soul_potential_option_1": "공격력 +8%",
                   "soul_potential_option_2": "공격력 +6%",
                   "soul_potential_option_3": "공격력 +6%"}]
-        self.assertEqual(_gear_attack_pct(items, "luk"), 208)
+        self.assertEqual(sum(_gear_attack_pct_sources(items, "luk").values()), 208)
         breakdown = _gear_attack_pct_sources(items, "luk")
         self.assertEqual(breakdown["soul_potential"], 20)
         self.assertEqual(breakdown["soul_option"], 3)
-        self.assertEqual(_gear_attack_pct(items, "int"), 0)
+        self.assertEqual(sum(_gear_attack_pct_sources(items, "int").values()), 0)
 
     def test_soul_magic_and_missing_options(self):
         items = [{"soul_option": "마력 +3%", "soul_mad": "20",
                   "soul_potential_option_1": "마력 +8%",
                   "soul_potential_option_2": None}, {}]
-        self.assertEqual(_gear_attack_pct(items, "int"), 11)
-        self.assertEqual(_gear_attack_pct(items, "luk"), 0)
-        self.assertEqual(_gear_attack_pct(None, "int"), 0)
+        self.assertEqual(sum(_gear_attack_pct_sources(items, "int").values()), 11)
+        self.assertEqual(sum(_gear_attack_pct_sources(items, "luk").values()), 0)
+        self.assertEqual(sum(_gear_attack_pct_sources(None, "int").values()), 0)
 
     def test_hexa_counts_active_cores_only(self):
         data = {

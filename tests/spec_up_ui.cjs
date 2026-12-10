@@ -58,6 +58,14 @@ app.setMaterialPrice({ material: { name: '생명의 연마석' } }, 1);
 assert.equal(ring().cost, 10 * 1e8 + 5e9);
 console.log('spec-up sorting and price edits: OK');
 
+// 추천 카드는 처음 limit 개, 그 뒤 20개씩, 끝에서 한 번 더 누르면 접힘
+app.report = {spec_up: {limit: 5, max: 50}};
+app.specUpShown = 0;
+const shown = [];
+for (let i = 0; i < 5; i++) { shown.push(app.specUpCount(70)); app.specUpMore(70); }
+assert.equal(shown.join(','), '5,25,45,50,5');
+assert.equal(app.specUpCount(3), 3);
+
 // 4. 같은 아이템 스타포스는 낮은 성부터, 연속이면 한 카드로 합치고 사이에 다른 추천이 끼면 나눔
 const stage = (from, damage) => ({axis: '스타포스', star: from, target_star: from + 1, level: 200, gain: damage * 10, final_damage: damage});
 app.specUpMaterials = {};

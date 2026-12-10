@@ -88,7 +88,7 @@ document.addEventListener('alpine:init', () => {
         queueEstimatedWait: null,
         viewMode: 'equip',
         // 스펙업 추천: 사용자가 바꾼 노작 시세(아이템 이름 → 억)와 그 시세로 다시 계산한 스타포스 비용(슬롯 → 메소)
-        specUpExpanded: false,
+        specUpShown: 0,  // 더 보기로 펼친 추천 카드 수 (0 = 처음 limit 개만)
         specUpPrices: {},
         specUpMaterials: {},  // 사용자가 바꾼 연마석 시세 (이름 → 억)
         // 시세 입력 중에는 카드 순서를 고정하고 비용·효율만 바로 바꿉니다. 순서가 바뀌어 카드가 움직이면 입력칸 포커스가 풀리기 때문입니다.
@@ -439,7 +439,8 @@ document.addEventListener('alpine:init', () => {
             for (const a of rows) if (a.axis === '스타포스') (queues[queue(a)] ||= []).push(a);
             for (const queue of Object.values(queues)) queue.sort((a, b) => a.star - b.star);
             const pending = new Set(rows), result = [], pickedChains = new Set();
-            const slotsOf = a => a.slots || [a.item.slot];
+            const slotCache = new Map();  // 칸 목록은 추천마다 한 번만 만듭니다 (예산 계획은 후보를 수천 번 비교)
+            const slotsOf = a => { let slots = slotCache.get(a); if (!slots) slotCache.set(a, slots = a.slots || [a.item.slot]); return slots; };
             let remaining = budget ?? Infinity;
             // 후보 a 를 지금 고를 때의 효율. 예산 계획에서 교체를 고르면 그 칸에 이미 담은 추천(강화·낮은 교체)은 버리게 되므로,
             // 교체는 그 비용을 돌려받고 그 이득을 뺀 순비용·순이득으로 봅니다. 강화보다 싸고 더 좋은 교체(순비용 ≤ 0)는 바로 대신합니다.
@@ -654,10 +655,15 @@ document.addEventListener('alpine:init', () => {
             try { localStorage.setItem('specup-materials', JSON.stringify(prices)); } catch (e) { /* 무시 */ }
         },
 
+        // 추천 카드는 20개씩 더 봅니다: 50개를 한 번에 그리면 폰에서 1초 넘게 멈춥니다.
+        specUpCap(total) { return Math.min(total, this.report?.spec_up?.max || 50); },
+        specUpCount(total) { return Math.min(this.specUpCap(total), Math.max(this.specUpShown, this.report?.spec_up?.limit || 5)); },
+        specUpMore(total) { this.specUpShown = this.specUpCount(total) >= this.specUpCap(total) ? 0 : this.specUpCount(total) + 20; },
+
         applySavedSpecUpPrices() {
             try { this.specUpMaterials = JSON.parse(localStorage.getItem('specup-materials') || '{}') || {}; } catch (e) { this.specUpMaterials = {}; }
             try { this.specUpPrices = JSON.parse(localStorage.getItem('specup-prices') || '{}') || {}; } catch (e) { this.specUpPrices = {}; }
-            this.specUpExpanded = false;
+            this.specUpShown = 0;
             this.specUpFrozen = null;
         },
 

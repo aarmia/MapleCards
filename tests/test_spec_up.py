@@ -15,6 +15,7 @@ from app.spec_up import (
     final_damage_per_pct,
     flame_distribution,
     flame_steps,
+    flame_tables,
     listing_actions,
     potential_actions,
     potential_distribution,
@@ -40,7 +41,7 @@ class SpecUpTests(unittest.TestCase):
                            "total_score": 42, "score_ratio": 80, "spec_up": [{"stale": True}]}
                     item = {"item_equipment_slot": "모자", "item_name": name if source == "api" else "일반 모자"}
                     with patch("app.spec_up.starforce_action") as star, patch("app.spec_up.potential_actions") as potential, \
-                            patch("app.spec_up.flame_distribution") as flame, patch("app.spec_up.seed_ring_action") as ring,                             patch("app.spec_up.listing_actions", return_value=[]) as listing:
+                            patch("app.spec_up.flame_actions") as flame, patch("app.spec_up.seed_ring_action") as ring,                             patch("app.spec_up.listing_actions", return_value=[]) as listing:
                         report = attach_spec_up([row], [item], context, "나이트로드", "luk", 298)
                         for action in (star, potential, flame, ring):
                             action.assert_not_called()  # 강화 추천은 만들지 않고
@@ -167,6 +168,26 @@ class SpecUpTests(unittest.TestCase):
         self.assertAlmostEqual(sum(dist.values()), 1.0, places=9)
         best = calculate_item_score(flame_best_add_option(250, "나이트로드", "luk", context.sub_names, context), "나이트로드", "luk", context)
         self.assertAlmostEqual(max(dist), round(best, 1), places=1)
+
+    def test_flame_tables_are_built_once_per_level_band(self):
+        context = reference_context("나이트로드", "luk")
+        memo: dict = {}
+        dist, moments = flame_tables(250, "나이트로드", "luk", context, memo)
+        expected = flame_distribution(250, "나이트로드", "luk", context)
+        self.assertEqual(set(dist), set(expected))
+        for grade, chance in expected.items():
+            self.assertAlmostEqual(dist[grade], chance, places=12)
+        with patch("app.spec_up.flame_moments") as again:
+            self.assertIs(flame_tables(259, "나이트로드", "luk", context, memo)[1], moments)  # 같은 레벨 구간은 다시 계산하지 않음
+            again.assert_not_called()
+        with patch("app.spec_up.flame_moments", side_effect=ValueError):  # 특수 주스탯 직업: 분포만
+            self.assertEqual(flame_tables(250, "나이트로드", "luk", context, {}), (expected, None))
+
+    def test_maxed_potential_skips_the_outcome_table(self):
+        item = {"potential_option_grade": "레전드리", "potential_option_1": "LUK +13%"}
+        with patch("app.spec_up.potential_outcomes") as outcomes:
+            self.assertEqual(potential_actions(item, "potential", "모자", 250, reference_context("나이트로드", "luk"), 285, cap=1.0), [])
+            outcomes.assert_not_called()
 
     def test_soul_amplify_next_stage(self):
         # 기대 시도 수: 게이지(실패당 확률 증가)와 확정을 반영한 값 (hoonjaelab 9.18회 · 19.11회와 같음)

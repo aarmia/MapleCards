@@ -30,12 +30,8 @@ Python 전체 자동 검사는 로컬에서 약 1초 이내로 완료된다(환�
 ## 필요할 때만 실행하는 수치 감사
 
 ```powershell
-# 네트워크 없음: 과거 세 캐릭터 컨텍스트의 54개 환산값 대조
-.\.venv\Scripts\python.exe -m scripts.check_efficiency_snapshots
 # 네트워크 사용: 최신 API와 과거 참조표 비교
 .\.venv\Scripts\python.exe -X utf8 -m scripts.audit_efficiency
-# 네트워크 사용: 실제 캐릭터 추천 응답 검증
-.\.venv\Scripts\python.exe -X utf8 -m scripts.smoke_damage_recommendations
 ```
 
 동결 수치 검사는 당시 버프 설정에 의존한다. 설정 변경 때 결과 차이를 조사하는 도구이지

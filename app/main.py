@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import mimetypes
 import os
 import sys
 import time
@@ -115,8 +116,24 @@ APP_JS_VERSION = _static_asset_version(os.path.join(static_dir, "js", "app.js"))
 # 등급·색 컷오프(app/data/grades.toml). 페이지에 심어 두어 진단 전에도 도움말이 같은 값을 보여줍니다.
 GRADES_JSON = json.dumps(GRADES.raw, ensure_ascii=False)
 
+# Python 3.12 는 .webp 를 몰라 로고가 text/plain 으로 나갑니다 (3.13 부터 기본 포함).
+mimetypes.add_type("image/webp", ".webp")
+
+
+class CachedStaticFiles(StaticFiles):
+    """정적 파일에 캐시 기간을 붙입니다. 내용이 바뀌면 주소도 바뀌는 파일(vendor 는 이름에 버전, app.js 는 ?v=)은 1년,
+    나머지(이미지)는 하루. 기간이 없으면 방문할 때마다 파일마다 서버에 다시 묻습니다."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 304):
+            versioned = "/vendor/" in scope["path"] or b"v=" in scope.get("query_string", b"")
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if versioned else "public, max-age=86400"
+        return response
+
+
 if os.path.exists(static_dir):
-    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    app.mount("/static", CachedStaticFiles(directory=static_dir), name="static")
 else:
     print(f"⚠️ Warning: Static directory not found at {static_dir}")
 
