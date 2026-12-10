@@ -72,38 +72,70 @@ app/
 ├── settings.py             # 환경 변수 운영 설정
 ├── logging_setup.py        # JSON 한 줄 로그 설정, 액세스 로그 끄기
 ├── rate_limit.py           # IP 단위 슬라이딩 윈도우 제한, 클라이언트 IP 판별
-├── analyzer.py             # 장비 평가, 총평, 최적 프리셋 선택, 진단 결과 조립(build_report)
-├── calculator.py           # 점수 공식 (추가옵션, 잠재능력, 스타포스, 무기)
-├── scoring_config.py       # app/data/*.toml 로더. 기동 시 필수 키·타입·순서를 검증
-├── data/
-│   ├── classes.toml        # 직업 → 주스탯 표
-│   ├── scoring.toml        # 점수 공식 상수 (불꽃 최대치 표, 가중치, 판정값, 고정 급수 계수(대체용))
-│   └── grades.toml         # 테두리 색 · 총평 랭크 컷오프. 페이지와 응답에 실려 화면이 같은 값을 씀
 ├── request_tracker.py      # 동시 진단 제한, 대기열 상한 · 타임아웃, 진행 상태 추적
+├── market_prices.py        # 시장 시세: 번들 TOML 위에 원격 prices.json 을 덮어씀
+│
+├── analyzer.py             # 장비 평가, 총평, 메큘레이터 지수, 진단 결과 조립(build_report)
+├── calculator.py           # 주스탯 판정, 추가옵션 급수, 스타포스 · 놀장 옵션, 불꽃 최대 조합
+├── potential.py            # StatContext, 방어구 · 장신구 잠재 줄의 유효 스탯% 환산(convert_line)
+├── weapon.py               # 무기 · 보조무기 · 엠블렘의 잠재 · 소울 · 추가옵션을 공격력% 단위로 환산
+├── special.py              # 훈장 · 뱃지 · 포켓 · 칭호 · 시드링 판별과 환산
+├── scoring_config.py       # app/data/*.toml 로더. 기동 시 필수 키·타입·순서를 검증
+│
+├── character_profile.py    # 스탯 응답 + 추가 조회(심볼 · 하이퍼 · 유니온 · 헥사 등)로 환산 기준(StatContext) 구성
+├── preset_optimizer.py     # 저장 프리셋 조합을 보스 스탯 지수로 비교해 최적 조합 선택
+├── preset_projection.py    # 현재 장비와 선택 프리셋의 관측 가능한 차이를 환산 기준에 투영
+├── set_projection.py       # 세트 효과 차이 투영 (API 와 대조해 검증된 것만)
+├── damage_index.py         # 보스 지수, 고정 프리셋에서의 옵션 교체 모델
+├── combat_power.py         # 프리셋 변화율로 API 전투력을 보정하는 간이 지수
+├── crit_damage.py          # 전투력 보정용 크리티컬 데미지 합산 (성장 출처만)
+│
+├── spec_up.py              # 스펙업 추천: 잠재 · 불꽃 · 스타포스 · 교체 · 소울 · 심볼, 100억 메소당 최종뎀 순
+├── flame_damage.py         # 환생의 불꽃 결과 분포와 기대 데미지
+├── equip_value.py          # 고정 프리셋에서 장비 한 점의 한계 가치 (등급 · 만점과 무관)
+│
+├── data/
+│   ├── classes.toml        # 직업 → 주스탯 표, 직업군(궁수 등)
+│   ├── scoring.toml        # 점수 공식 상수 (불꽃 최대치 표, 가중치, 판정값, 주문서 기준)
+│   ├── potential.toml      # 잠재 환산 상수, 기준 캐릭터(reference · standard), 특수 부위 최상 기준
+│   ├── grades.toml         # 테두리 색 · 총평 랭크 컷오프. 페이지와 응답에 실려 화면이 같은 값을 씀
+│   ├── spec_up.toml        # 스펙업 추천 상수 (큐브 · 불꽃 · 소울 비용, 매물 시세, 심볼)
+│   ├── starforce_cost.toml # 스타포스 기대 비용 설정 (계산은 app.js)
+│   ├── potential_odds.json # 잠재 · 에디셔널 옵션 확률 (넥슨 공식 확률 안내, tools/potential_odds 로 생성)
+│   ├── soul_potential.json # 소울 잠재 옵션 표
+│   ├── catalog_items.json  # 교체 추천용 아이템 카탈로그 (scripts/collect_catalog.py 로 생성)
+│   └── catalog_sets.json   # 세트 효과 표
 ├── static/
-│   ├── images/             # logo.webp, favicon.ico
-│   └── js/app.js           # Alpine.js 화면 로직
+│   ├── images/             # logo.webp, favicon.ico, items/ (카탈로그 아이템 아이콘)
+│   ├── js/app.js           # Alpine.js 화면 로직, 비용 계산(스타포스 기대 비용 · 시세), 예산 플랜, 즐겨찾기
+│   └── vendor/             # 버전을 고정한 Tailwind · Alpine (CDN 미사용)
 └── templates/
     ├── base.html           # 공통 레이아웃, 스타일, 스크립트 로드
     ├── index.html          # 메인 진단 페이지
     └── components/         # 구성 요소
-        ├── _footer.html
-        ├── _header.html        # 검색창, 로딩 단계, 오류 메시지
-        ├── _modals.html        # 아이템 상세, 도움말 모달
+        ├── _header.html        # 검색창, 즐겨찾기, 로딩 단계, 오류 메시지
+        ├── _summary.html       # 캐릭터 요약, 전투력
         ├── _overall_review.html
-        ├── _summary.html
-        └── _wse_grid.html      # 무기 · 보조무기 · 엠블렘, 특수 장비 카드
-tests/
-├── test_calculator.py      # 점수 공식 · 가이드 분리 단위 테스트
+        ├── _equip_grid.html    # 장비 칸 (인게임 장비창 배치)
+        ├── _spec_up.html       # 스펙업 추천 탭, 예산 플랜
+        ├── _modals.html        # 아이템 상세, 도움말 모달
+        └── _footer.html
+tests/                      # unittest (운영 방법은 tests/README.md)
 ├── test_main.py            # 엔드포인트: 정상 응답 · 오류 JSON · 대기열 503 · 레이트리밋 429 · 끊김 499
-├── test_request_tracker.py
-├── test_rate_limit.py
-├── test_logging_setup.py
-├── test_settings.py
-└── test_scraper.py
-.github/workflows/ci.yml    # ruff + unittest + requirements.txt 동기화 검사
+├── test_calculator.py · test_weapon.py · test_special.py · test_scoring_config.py    # 점수 공식 · 설정 검증
+├── test_preset_optimizer.py · test_preset_projection.py · test_set_projection.py     # 프리셋 · 세트 투영
+├── test_combat_power.py · test_damage_index.py · test_equip_value.py                 # 전투력 · 보스 지수 · 장비 가치
+├── test_spec_up.py · test_starforce_targets.py                                       # 스펙업 추천
+├── test_scraper.py · test_request_tracker.py · test_rate_limit.py                    # API 오류 · 대기열 · 요청 제한
+├── test_market_prices.py · test_settings.py · test_logging_setup.py
+└── spec_up_ui.cjs          # Node 로 app.js 의 비용 계산 · 추천 정렬 검증 (브라우저 불필요)
+docs/                       # 프리셋 최적화, 세트 효과 검증 범위, 전투력 보정 정책, 효율 감사 기록
+scripts/                    # 수동 실행: collect_catalog.py(카탈로그 수집), audit_efficiency.py(수치 감사)
+tools/                      # 데이터 생성: potential_odds/(공식 확률표), burst_share/(시드링 구간 딜 비중 실측)
+.github/workflows/ci.yml    # ruff + unittest + node 테스트 + requirements.txt 동기화 검사
 pyproject.toml              # 의존성 · ruff 설정
 uv.lock                     # 잠금 파일 (모든 플랫폼 공용)
+.python-version             # 3.12 (CI · Render 와 같은 버전)
 ```
 
 ---
