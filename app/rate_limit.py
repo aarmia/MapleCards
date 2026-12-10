@@ -63,10 +63,6 @@ class SlidingWindowRateLimiter:
         self._checks = 0
         self._longest = max((window for _, window in self._limits), default=0.0)
 
-    @property
-    def enabled(self) -> bool:
-        return bool(self._limits)
-
     def check(self, key: str) -> int | None:
         """허용되면 None 을 돌려주고 기록합니다. 제한이면 Retry-After 초를 돌려주고 기록하지 않습니다."""
         if not self._limits:
@@ -94,6 +90,3 @@ class SlidingWindowRateLimiter:
         stale = [key for key, hits in self._hits.items() if not hits or hits[-1] <= now - self._longest]
         for key in stale:
             del self._hits[key]
-
-    def tracked_keys(self) -> int:
-        return len(self._hits)

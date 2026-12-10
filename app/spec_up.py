@@ -19,13 +19,25 @@ import json
 import math
 import re
 
-from app.calculator import calculate_item_score, starforce_option
+from app.calculator import calculate_item_score, flame_best_add_option, max_starforce, starforce_option
 from app.damage_index import ReplacementModel, flame_options, line_options
 from app.flame_damage import distribution as flame_moments
 from app.flame_damage import rewards as flame_rewards
 from app.potential import StatContext, analyze_lines, convert_line
 from app.scoring_config import CLASSES, DATA_DIR, POTENTIAL, SCORING, SPEC_UP, STARFORCE_COST
-from app.set_projection import BOSS, DAWN, MEMBERS, PITCHED, RADIANT
+from app.set_projection import (
+    ARMOR_SLOTS,
+    BOSS,
+    DAWN,
+    MEMBERS,
+    PITCHED,
+    RADIANT,
+    _name,
+    _parse,
+    _zero,
+    count_sets,
+    membership,
+)
 from app.weapon import (
     _BOSS,
     _DAMAGE,
@@ -503,7 +515,6 @@ TOP_HEART, GENESIS_BADGE = "컴플리트 언더컨트롤", "창세의 뱃지"
 
 def item_tier(name: str, slot: str) -> tuple[str, int, str]:
     """교체 순서상의 위치: (경로, 순번, 세트 이름). 경로가 아니면 ("", -1, "")"""
-    from app.set_projection import membership
     group = membership({"item_name": name, "item_equipment_slot": slot})
     family = next((tier for tier in ARMOR_TIERS if group.startswith(tier)), None)
     if family:
@@ -535,7 +546,6 @@ def to_replace(text: str) -> str:
 
 def pitched_count(items: list) -> int:
     """착용한 칠흑 세트 수 (광휘 추천 조건)"""
-    from app.set_projection import count_sets
     return count_sets(items, tuple(CATALOG_SETS))[PITCHED]
 
 
@@ -655,7 +665,6 @@ def replace_first_only(actions: list) -> list:
 
 def set_effect_fields(set_name: str, count: int) -> dict:
     """세트 효과 표(catalog_sets.json)에서 count 개 효과의 합 (set_projection 의 필드). 표가 없으면 0"""
-    from app.set_projection import _parse, _zero
     total = _zero()
     for need, text in (CATALOG_SETS.get(set_name) or {}).get("options", []):
         if need <= count:
@@ -667,7 +676,6 @@ def set_effect_fields(set_name: str, count: int) -> dict:
 
 def set_fields_pct(fields: dict, context: StatContext, weapon: WeaponContext, char_level: int) -> float:
     """세트 효과 필드의 주스탯 %p: 고정 스탯·공/마는 급수, %스탯·크리는 잠재 줄 환산, 공/마%·보공·데미지·방무는 무기 환산과 같은 방식"""
-    from app.calculator import calculate_item_score
     per_unit = weapon.stat_pct_unit
     flat = {key: fields[key] for key in ("str", "dex", "int", "luk") if fields[key]}
     flat.update({"attack_power": fields["attack"], "magic_power": fields["magic"], "max_hp": fields["hp"]})
@@ -691,7 +699,6 @@ def listing_actions(row: dict, item: dict, context: StatContext, class_name: str
     교체 대상은 부품 목록입니다: 보통 한 개, 한벌옷(아케인·앱솔) → 에테르넬은 상의 + 하의 두 개.
     standard = {"total", "rows", "context", "weapon"} 가 있으면 교체로 오르는 메큘레이터 지수가 지금 지수의 min_index_gain_pct % 미만이면 뺍니다.
     서버 비용(listing_fixed) = 잠재·에디 큐브 기댓값 × cube_cost_share + 추옵 불꽃 + 주문서. 노작 시세·스타포스 0→목표 성은 화면이 더합니다(부품마다)."""
-    from app.set_projection import ARMOR_SLOTS, count_sets, membership
 
     level, part, slot, current = row.get("level"), row.get("part") or "", row.get("slot"), row.get("total_score")
     if current is None or not level or context.pct_per_flat <= 0 or final_damage_per_pct(context) <= 0 \
@@ -714,14 +721,14 @@ def listing_actions(row: dict, item: dict, context: StatContext, class_name: str
     if weapon is not None and items is not None and challenger_job:
         # 도전자의 방어구: 직업이 이름에 없으니 직업으로 직업군을 정해 에테르넬로 (루타비스처럼 에테르넬만)
         targets += _upgrade_targets(item, part, slot, f"{CHALLENGER}({challenger_job})", "루타비스", items, context, weapon, standard,
-                                    class_name, main_stat, char_level, count_sets, membership)
+                                    class_name, main_stat, char_level)
     elif weapon is not None and items is not None and superior:
         targets += _accessory_targets(item, part, slot, "accessory", ACCESSORY_TIERS.index(BOSS), items, context, weapon, standard,
                                       class_name, main_stat, char_level)
     elif weapon is not None and items is not None and path:
         if path == "armor" and slot in ARMOR_SLOTS:
             targets += _upgrade_targets(item, part, slot, group, ARMOR_TIERS[tier], items, context, weapon, standard, class_name, main_stat,
-                                        char_level, count_sets, membership)
+                                        char_level)
         elif path in ("accessory", "heart"):
             targets += _accessory_targets(item, part, slot, path, tier, items, context, weapon, standard, class_name, main_stat, char_level)
     replace_first = (bool(challenger_job) or superior or (path == "armor" and ARMOR_TIERS[tier] in REPLACE_FIRST_ARMOR)
@@ -741,8 +748,7 @@ def _fixed_of(detail: dict) -> float:
     return detail.get("base", 0.0) + detail.get("exceptional", 0.0)
 
 
-def _upgrade_targets(item, part, slot, group, family, items, context, weapon, standard, class_name, main_stat, char_level,
-                     count_sets, membership) -> list[dict]:
+def _upgrade_targets(item, part, slot, group, family, items, context, weapon, standard, class_name, main_stat, char_level) -> list[dict]:
     """같은 직업군의 상위 계열 아이템 (카탈로그). 세트 변화는 세트 효과 표로 %p 환산.
     한벌옷 → 같은 칸 한벌옷(앱솔 → 아케인) 또는 상의 + 하의(에테르넬). 따로 된 상의·하의는 한벌옷으로 바꾸지 않습니다."""
     job = group[group.index("(") + 1:group.index(")")]
@@ -781,7 +787,6 @@ def _upgrade_targets(item, part, slot, group, family, items, context, weapon, st
 
 def set_change(items_before: list, items_after: list) -> tuple[dict | None, dict]:
     """교체 전후 세트 수 변화와 그 효과 차이 필드 (set_projection 필드, ied_ratio 는 곱)"""
-    from app.set_projection import count_sets
     api_names = tuple(CATALOG_SETS)
     before, after = count_sets(items_before, api_names), count_sets(items_after, api_names)
     changes = {key: (before[key], after[key]) for key in set(before) | set(after) if before[key] != after[key]}
@@ -815,7 +820,6 @@ def _with_set(target: dict, items_before: list, items_after: list, context, weap
 
 def _accessory_targets(item, part, slot, path, tier, items, context, weapon, standard, class_name, main_stat, char_level) -> list[dict]:
     """장신구: 같은 부위의 상위 세트 아이템(보스 → 여명 → 칠흑, 이미 낀 아이템 제외). 광휘는 radiant_chain_actions. 하트: 컴플리트 언더컨트롤."""
-    from app.set_projection import _name
     equipped = {_name(other.get("item_name") or "") for other in items}
     std_weapon = (standard or {}).get("weapon")
     if _name(item.get("item_name") or "") in SPEC_UP.listing.final_items:
@@ -843,7 +847,6 @@ def bundle_actions(rows: list, items: list, context: StatContext, class_name: st
                    standard: dict | None, weapon: WeaponContext | None) -> list[tuple[dict, dict]]:
     """아케인셰이드 → 에테르넬 묶음 교체 (spec_up.toml eternal_bundle_sets): 에테르넬이 4세트에 닿는 최소 묶음과 바꿀 수 있는 전체 묶음.
     부위 순서는 지금 점수 비율이 낮은 것부터, 묶음 안의 모든 부위는 같은 등급 상태로 봅니다. (첫 행, 추천) 목록을 돌려줍니다."""
-    from app.set_projection import ARMOR_SLOTS, count_sets, membership
     if weapon is None:
         return []
     by_slot = {other.get("item_equipment_slot"): other for other in items}
@@ -908,8 +911,6 @@ def radiant_chain_actions(rows: list, items: list, context: StatContext, class_n
     radiant_grade2_from 단계(원혼)부터는 1단계가 지금 아이템보다 못하면 2단계 매물로 바로.
     순서가 정해진 경로라 메큘레이터 지수 기준(min_index_gain_pct)은 보지 않습니다. 바꿀 칸이 없거나 이득이 없으면 그 뒤 단계는 만들지 않습니다.
     화면은 chain 순서대로만 고릅니다."""
-    from app.calculator import max_starforce
-    from app.set_projection import _name, count_sets
     if weapon is None or final_damage_per_pct(context) <= 0:
         return []
     if pitched_count(items) < SPEC_UP.listing.radiant_needs_pitched and not count_sets(items, tuple(CATALOG_SETS))[RADIANT]:
@@ -982,8 +983,6 @@ def radiant_chain_actions(rows: list, items: list, context: StatContext, class_n
 
 def _grade_actions(target, current, std_row, context, standard, class_name, main_stat, char_level, memo) -> list[dict]:
     """한 교체 대상(부품 목록)을 6개 매물 등급 상태로 만들었을 때의 추천들. 부품마다 같은 등급 상태로 봅니다."""
-    from app.calculator import calculate_item_score, flame_best_add_option, starforce_option
-    from app.set_projection import ARMOR_SLOTS
 
     config = SPEC_UP.listing
     attack_key = "magic_power" if main_stat == "int" else "attack_power"
@@ -1337,7 +1336,6 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
     items 는 진단한 아이템 전체(예비 특수 반지 포함)입니다.
     무기류·특수 장비·놀장·이벤트 반지(exclude_names)는 제외하고, 도전자의 장비와 슈페리얼(타일런트)은 강화 없이 교체만 추천합니다.
     무기는 소울 증폭만, 엠블렘은 미트라의 분노 교체만 봅니다(weapon 이 있을 때)."""
-    from app.calculator import max_starforce  # 순환 import 방지
 
     by_slot = {item.get("item_equipment_slot"): item for item in items}
     damage_per_pct = final_damage_per_pct(context)
