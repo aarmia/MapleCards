@@ -249,7 +249,8 @@
                     <button type="button" x-show="specUpBudget" @click="specUpBudget = ''"
                             class="ml-auto rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-black text-rose-600 hover:bg-rose-100">✕ 지우기</button>
                 </label>
-                <p class="mt-2 text-xs font-bold text-slate-600 leading-relaxed break-keep">효율이 높은 순서로, 이 메소 안에서 할 수 있는 강화·교체만 담습니다. 비우면 전체 추천으로 돌아갑니다.</p>
+                <!-- 모바일은 창이 좁아 안내 문구를 빼고 목록 자리를 넓힙니다 -->
+                <p class="hidden md:block mt-2 text-xs font-bold text-slate-600 leading-relaxed break-keep">효율이 높은 순서로, 이 메소 안에서 할 수 있는 강화·교체만 담습니다. 비우면 전체 추천으로 돌아갑니다.</p>
             </div>
             <p x-show="planned && !specActions.length" class="px-5 py-6 text-sm font-black text-slate-700 break-keep">이 메소 안에서 할 수 있는 추천이 없습니다.</p>
             <ul class="overflow-y-auto overscroll-contain divide-y divide-slate-100">
@@ -266,7 +267,12 @@
                     </li>
                 </template>
             </ul>
-            <div class="px-5 py-3 border-t border-slate-100">
+            <div class="px-5 py-3 border-t border-slate-100 space-y-2">
+                <!-- 목록 전체를 이미지 한 장으로 저장 (화면에 안 보이는 아래쪽 줄까지, app.js specUpPlanCanvas) -->
+                <button type="button" x-show="planned && specActions.length" :disabled="planSaving" @click="saveSpecUpPlanImage(specActions)"
+                        class="w-full rounded-xl border border-emerald-600 bg-white py-2.5 text-sm font-black text-emerald-700 hover:bg-emerald-50 disabled:opacity-60"
+                        x-text="planSaving ? '이미지 만드는 중…' : '📷 이미지로 저장 (목록 전체)'"></button>
+                <p x-show="planSaveError" class="text-xs font-bold text-rose-600 break-keep" x-text="planSaveError"></p>
                 <button type="button" @click="planOpen = false"
                         class="w-full rounded-xl bg-slate-800 py-2.5 text-sm font-black text-white hover:bg-slate-900"
                         x-text="planned && specActions.length ? '닫고 추천 카드에서 자세히 보기' : '닫기'"></button>

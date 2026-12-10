@@ -97,6 +97,8 @@ document.addEventListener('alpine:init', () => {
         specUpFrozen: null,
         specUpFreezeToken: 0,
         specUpBudget: '',  // 보유 메소(억). 넣으면 이 메소 안에서 할 수 있는 추천만 담습니다
+        planSaving: false,     // 예산 계획 이미지를 만드는 중
+        planSaveError: '',
         // 장비창 배치 [슬롯, 열, 행]. 7열 격자: 1·2열 왼쪽 블록, 3~5열 캐릭터(1~4행)와 무기류(5행), 6·7열 오른쪽 블록.
         // 슬롯 이름은 넥슨 응답의 item_equipment_slot 과 같고, 칭호는 장비창에 보이지 않습니다.
         equipLayout: [
@@ -386,6 +388,146 @@ document.addEventListener('alpine:init', () => {
         specUpPlan(actions) {
             return { cost: actions.reduce((sum, a) => sum + a.cost, 0),
                 final_damage: 100 * (actions.reduce((rate, a) => rate * (1 + a.final_damage / 100), 1) - 1) };
+        },
+
+        // 예산 계획을 이미지 한 장으로 그립니다. 화면을 찍는 것이 아니라 목록 전체를 캔버스에 직접 그려서,
+        // 작은 화면에서 스크롤 아래에 가려진 줄까지 모두 들어갑니다. 아이콘 서버(Nexon)는 다른 출처에서 읽기를 허용합니다(CORS *).
+        async specUpPlanCanvas(actions) {
+            const rows = this.specUpPlanRows(actions), plan = this.specUpPlan(actions), budget = this.specUpBudgetMeso() || 0;
+            const W = 720, pad = 32, icon = 52, gap = 16, textX = pad + icon + gap, textW = W - textX - pad;
+            const family = getComputedStyle(document.body).fontFamily || 'sans-serif';
+            const font = (weight, size) => `${weight} ${size}px ${family}`;
+            const measure = document.createElement('canvas').getContext('2d');
+            // 띄어쓰기에서 줄을 바꾸고, 한 단어가 칸보다 길 때만 글자 단위로 자릅니다
+            const wrap = (text, style, width) => {
+                measure.font = style;
+                const lines = [];
+                let line = '';
+                for (const word of String(text || '').split(' ')) {
+                    const next = line ? line + ' ' + word : word;
+                    if (measure.measureText(next).width <= width) { line = next; continue; }
+                    if (line) lines.push(line);
+                    line = '';
+                    for (const ch of word) {
+                        if (line && measure.measureText(line + ch).width > width) { lines.push(line); line = ''; }
+                        line += ch;
+                    }
+                }
+                if (line) lines.push(line);
+                return lines;
+            };
+            const nameFont = font(900, 22), textFont = font(700, 19), nameLine = 30, textLine = 27, rowPad = 16;
+            const laid = rows.map(row => {
+                const name = wrap(row.name, nameFont, textW), text = wrap(row.text, textFont, textW);
+                return { ...row, name, text, height: Math.max(icon, name.length * nameLine + 4 + text.length * textLine) + rowPad * 2 };
+            });
+            const who = [this.report?.character, this.report?.class, this.report?.level ? 'Lv.' + this.report.level : ''].filter(Boolean).join(' · ');
+            const summaryFont = font(900, 21);
+            const summary = wrap('보유 메소 ' + this.formatMeso(budget) + ' · 추천 ' + actions.length + '개 · 기대 비용 ' + this.formatMeso(plan.cost)
+                + ' (남는 메소 ' + this.formatMeso(Math.max(0, budget - plan.cost)) + ') · 최종뎀 약 +' + plan.final_damage.toFixed(2) + '%', summaryFont, W - pad * 2);
+            const headerH = pad + 40 + 30 + 14 + summary.length * 30 + 12 + 26 + 20, footerH = 64;
+            const H = headerH + laid.reduce((sum, row) => sum + row.height, 0) + footerH;
+
+            const images = await Promise.all(laid.map(row => new Promise(resolve => {
+                if (!row.icon) return resolve(null);
+                const img = new Image();
+                img.crossOrigin = 'anonymous';   // 없으면 다른 출처 그림을 그린 캔버스는 저장할 수 없습니다
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = row.icon;
+            })));
+
+            // 선명하게 2배로 그리되, 줄이 아주 많으면 브라우저 캔버스 한도(약 1,600만 화소)에 맞춰 줄입니다
+            const scale = Math.min(2, Math.sqrt(15e6 / (W * H)));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(W * scale);
+            canvas.height = Math.round(H * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.scale(scale, scale);
+            ctx.textBaseline = 'top';
+            const draw = (text, x, y, style, color) => { ctx.font = style; ctx.fillStyle = color; ctx.fillText(text, x, y); };
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, W, H);
+
+            let y = pad;
+            draw('예산 계획', pad, y, font(900, 32), '#0f172a');
+            y += 40;
+            draw(who, pad, y + 4, font(700, 19), '#64748b');
+            y += 30 + 14;
+            for (const line of summary) { draw(line, pad, y, summaryFont, '#047857'); y += 30; }
+            y += 12;
+            let x = pad;
+            const legendFont = font(700, 17);
+            for (const [label, fill, stroke] of [['강화', '#bfdbfe', '#60a5fa'], ['교체', '#bbf7d0', '#4ade80']]) {
+                ctx.fillStyle = fill; ctx.fillRect(x, y + 4, 16, 16);
+                ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 4.5, 15, 15);
+                draw(label, x + 22, y + 1, legendFont, '#334155');
+                x += 22 + ctx.measureText(label).width + 24;
+            }
+            y = headerH;
+
+            laid.forEach((row, index) => {
+                ctx.fillStyle = row.replace ? '#f0fdf4' : '#eff6ff';   // 화면과 같은 구분: 교체는 옅은 초록, 강화는 옅은 파랑
+                ctx.fillRect(0, y, W, row.height);
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(0, y, W, 1);
+                const boxY = y + rowPad;
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(pad, boxY, icon, icon);
+                ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1; ctx.strokeRect(pad + 0.5, boxY + 0.5, icon - 1, icon - 1);
+                const img = images[index];
+                if (img && img.naturalWidth) {
+                    const fit = Math.min((icon - 8) / img.naturalWidth, (icon - 8) / img.naturalHeight);
+                    const w = img.naturalWidth * fit, h = img.naturalHeight * fit;
+                    ctx.imageSmoothingEnabled = false;   // 도트 아이콘은 번지지 않게
+                    ctx.drawImage(img, pad + (icon - w) / 2, boxY + (icon - h) / 2, w, h);
+                }
+                let ty = boxY;
+                for (const line of row.name) { draw(line, textX, ty, nameFont, '#1e293b'); ty += nameLine; }
+                ty += 4;
+                for (const line of row.text) { draw(line, textX, ty, textFont, '#475569'); ty += textLine; }
+                y += row.height;
+            });
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(0, y, W, 1);
+            const today = new Date(), two = n => String(n).padStart(2, '0');
+            draw('MECULATOR · ' + today.getFullYear() + '.' + two(today.getMonth() + 1) + '.' + two(today.getDate())
+                + ' · 기대 비용은 평균값이며 실제와 다를 수 있습니다', pad, y + 22, font(700, 16), '#94a3b8');
+            return canvas;
+        },
+
+        // 예산 계획 이미지 저장: 휴대폰은 공유 창(사진에 저장 등)을 열고, 안 되거나 PC 면 파일로 내려받습니다
+        async saveSpecUpPlanImage(actions) {
+            if (this.planSaving) return;
+            this.planSaving = true;
+            this.planSaveError = '';
+            try {
+                const canvas = await this.specUpPlanCanvas(actions);
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                if (!blob) throw new Error('empty image');
+                const today = new Date(), two = n => String(n).padStart(2, '0');
+                const name = 'meculator-plan-' + (this.report?.character || 'character') + '-'
+                    + today.getFullYear() + two(today.getMonth() + 1) + two(today.getDate()) + '.png';
+                const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
+                if (file && globalThis.matchMedia?.('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+                    try {
+                        await navigator.share({ files: [file] });
+                        return;
+                    } catch (e) {
+                        if (e.name === 'AbortError') return;   // 사용자가 공유 창을 닫음
+                    }
+                }
+                const url = URL.createObjectURL(blob), link = document.createElement('a');
+                link.href = url;
+                link.download = name;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 10000);
+            } catch (e) {
+                this.planSaveError = '이미지를 만들지 못했습니다. 잠시 후 다시 시도해주세요.';
+            } finally {
+                this.planSaving = false;
+            }
         },
 
         freezeSpecUp(actions) {
