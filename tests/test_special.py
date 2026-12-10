@@ -24,6 +24,9 @@ class SpecialPartTests(unittest.TestCase):
         self.assertEqual(result["scoring_basis"]["benchmarks"]["special"], best_total("뱃지", context, 285))
         self.assertEqual([e["reason"] for e in result["scoring_basis"]["unrecognized_options"]], ["other_stat", "other_stat"])  # INT · LUK
 
+        # 제논은 STR·DEX·LUK 가 모두 주스탯이라 만점도 셋 다 셉니다 (하나만 세면 최상 아이템이 100% 를 넘음)
+        self.assertEqual(evaluate_equipment([badge], "제논", 285)[0]["score_ratio"], 100.0)
+
         # 훈장·포켓은 기본 옵션을 빼고 추가옵션만 봅니다. 불멸의 유산 추옵 최대(182/49/7)가 100
         medal = {
             "item_equipment_part": "훈장", "item_equipment_slot": "훈장", "item_name": "불멸의 유산",

@@ -110,7 +110,8 @@ def best_total(part: str, context: WeaponContext, char_level: int) -> float:
         if key == "main_stat":
             if stats.main_stat == "hp" and "main_stat_hp" in table:
                 value = table["main_stat_hp"]
-            lines.append(f"{main} +{value:g}")
+            # 제논은 STR·DEX·LUK 가 모두 주스탯이라 최상 아이템의 스탯도 셋 다 셉니다
+            lines.extend(f"{name} +{value:g}" for name in (stats.main_names if stats.main_stat == "all_stat" else (main,)))
         elif key == "sub_stat" and sub:
             lines.append(f"{sub} +{value:g}")
         elif key == "all_stat":

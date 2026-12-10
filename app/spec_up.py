@@ -1209,7 +1209,7 @@ def soul_action(item: dict, level: int, context: StatContext, weapon: WeaponCont
         return None
     tries = amplify_tries(step["chance"], step["step"], step["pity"])
     meso = tries * step["meso"]
-    label = f"{stage}→{stage + 1}단계 (평균 {tries:.1f}회 · {step['material']} {tries:.1f}개 + {meso / EOK:.1f}억"
+    label = f"{stage}→{stage + 1}단계 ({step['material']} {tries:.1f}개 + {meso / EOK:.1f}억"
     before = [text for _, text in lines]
     if stage == 0:
         after, potential, hit = soul_first_potential("마력" if context.main_stat == "int" else "공격력")

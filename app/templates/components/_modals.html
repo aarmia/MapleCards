@@ -160,14 +160,14 @@
     </div>
 </div>
 
-<div x-show="showHelp" x-cloak class="fixed inset-0 z-[120] flex items-center justify-center p-4">
+<div x-show="showHelp" x-cloak @keydown.escape.window="showHelp = false" role="dialog" aria-modal="true" aria-label="검진 안내" class="fixed inset-0 z-[120] flex items-center justify-center p-4">
     <div x-show="showHelp" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" @click="showHelp = false" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
     <div x-show="showHelp" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
          class="relative bg-white rounded-3xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]">
 
         <div class="px-5 py-4 md:p-6 border-b border-slate-100 flex items-center justify-between">
             <h2 class="text-lg md:text-xl font-black text-slate-800 tracking-tight">🔬 Meculator 검진 안내</h2>
-            <button @click="showHelp = false" class="p-2 text-slate-400 hover:text-slate-600">
+            <button type="button" @click="showHelp = false" aria-label="닫기" class="p-2 text-slate-400 hover:text-slate-600">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -221,7 +221,7 @@
                 <div class="bg-slate-50 p-5 rounded-2xl border border-slate-100 shadow-sm">
                     <h4 class="font-bold text-slate-800 mb-2">총평 랭크 = 장비 달성률</h4>
                     <p class="text-xs text-slate-500 leading-relaxed">모든 장비의 점수 합 ÷ 만점 합입니다. 만점이 큰 부위(무기·시드링 등)일수록 크게 반영됩니다. 칭호와 뱃지는 빠집니다.</p>
-                    <p class="text-xs text-slate-500 leading-relaxed mt-2">랭크는 위에서부터 먼저 맞는 것: ABSOLUTE 97% 이상 · DESTINY+ 데스티니 무기 9작 · ELDER 83% 이상 · DESTINY 데스티니 무기 · DESTINY CHALLENGER 제네시스 무기 + 78% 초과 · ASTRA 65% 이상 · GENESIS 제네시스 무기 + 45% 이상 · GENESIS CHALLENGER 45% 이상 · EPIC 그 외.</p>
+                    <p class="text-xs text-slate-500 leading-relaxed mt-2">랭크는 위에서부터 먼저 맞는 것: ABSOLUTE 97% 이상 · DESTINY+ 데스티니 무기 9작 + 70% 초과 · ELDER 80% 초과 · DESTINY 데스티니 무기 + 70% 초과 · DESTINY CHALLENGER 제네시스 무기 + 70% 초과 · ASTRA 60% 이상 · GENESIS 제네시스·데스티니 무기 + 45% 이상 · GENESIS CHALLENGER 45% 이상 · EPIC 그 외.</p>
                     <p class="text-xs text-slate-500 leading-relaxed mt-2">상단의 메큘레이터 지수(P)는 모든 캐릭터의 장비를 같은 기준 캐릭터(고정 스탯)로 환산한 합이라 캐릭터끼리 비교할 수 있습니다.</p>
                 </div>
             </div>
