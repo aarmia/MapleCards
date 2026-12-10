@@ -222,19 +222,19 @@
              class="relative bg-white rounded-3xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
                 <div class="min-w-0">
-                    <h2 class="text-lg font-black text-slate-800 tracking-tight">예산 계획</h2>
-                    <p x-show="planned && specActions.length" class="text-[11px] font-bold text-slate-400 break-keep"
+                    <h2 class="text-xl font-black text-slate-900 tracking-tight">예산 계획</h2>
+                    <p x-show="planned && specActions.length" class="mt-0.5 text-sm font-black text-emerald-700 break-keep"
                        x-text="'추천 ' + specActions.length + '개 · 기대 비용 ' + formatMeso(specUpPlan(specActions).cost) + ' · 최종뎀 약 +' + specUpPlan(specActions).final_damage.toFixed(2) + '%'"></p>
-                    <p x-show="planned && specActions.length" class="mt-1 text-[11px] font-bold text-slate-500">
-                        <span class="inline-block w-2.5 h-2.5 rounded-sm bg-blue-100 border border-blue-200 align-middle"></span> 강화
-                        <span class="inline-block ml-2 w-2.5 h-2.5 rounded-sm bg-green-100 border border-green-200 align-middle"></span> 교체</p>
+                    <p x-show="planned && specActions.length" class="mt-1.5 text-xs font-bold text-slate-700">
+                        <span class="inline-block w-3 h-3 rounded-sm bg-blue-200 border border-blue-400 align-middle"></span> 강화
+                        <span class="inline-block ml-2 w-3 h-3 rounded-sm bg-green-200 border border-green-400 align-middle"></span> 교체</p>
                 </div>
                 <button type="button" @click="planOpen = false" aria-label="닫기" class="p-2 text-slate-400 hover:text-slate-600">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
             <div class="px-5 py-3 border-b border-slate-100 bg-slate-50">
-                <label class="flex items-center gap-2 text-sm font-bold text-slate-600">
+                <label class="flex items-center gap-2 text-base font-black text-slate-800">
                     <span>보유 메소</span>
                     <!-- 창이 열리면 바로 입력할 수 있게 초점을 옮깁니다 (x-show 는 갱신 중에 건 requestAnimationFrame 에서 보이게 하므로, 갱신이 끝난 뒤에 건 것이라야 그다음에 옵니다) -->
                     <input type="text" inputmode="decimal" autocomplete="off" placeholder="예: 300" :value="specUpBudget"
@@ -245,9 +245,9 @@
                     <button type="button" x-show="specUpBudget" @click="specUpBudget = ''"
                             class="ml-auto rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-black text-rose-600 hover:bg-rose-100">✕ 지우기</button>
                 </label>
-                <p class="mt-1.5 text-[11px] font-medium text-slate-400 break-keep">효율이 높은 순서로, 이 메소 안에서 할 수 있는 강화·교체만 담습니다. 비우면 전체 추천으로 돌아갑니다.</p>
+                <p class="mt-2 text-xs font-bold text-slate-600 leading-relaxed break-keep">효율이 높은 순서로, 이 메소 안에서 할 수 있는 강화·교체만 담습니다. 비우면 전체 추천으로 돌아갑니다.</p>
             </div>
-            <p x-show="planned && !specActions.length" class="px-5 py-6 text-sm font-bold text-slate-500 break-keep">이 메소 안에서 할 수 있는 추천이 없습니다.</p>
+            <p x-show="planned && !specActions.length" class="px-5 py-6 text-sm font-black text-slate-700 break-keep">이 메소 안에서 할 수 있는 추천이 없습니다.</p>
             <ul class="overflow-y-auto divide-y divide-slate-100">
                 <template x-for="(row, index) in (planOpen && planned ? specUpPlanRows(specActions) : [])" :key="index">
                     <!-- 배경: 강화는 옅은 파랑, 교체는 옅은 초록 (카드의 축 배지 색과 같은 구분) -->
@@ -257,7 +257,7 @@
                         </div>
                         <div class="min-w-0">
                             <p class="text-sm font-black text-slate-800 leading-tight break-keep" x-text="row.name"></p>
-                            <p class="text-[12px] font-bold text-slate-500 leading-snug break-keep" x-text="row.text"></p>
+                            <p class="mt-0.5 text-[13px] font-bold text-slate-600 leading-snug break-keep" x-text="row.text"></p>
                         </div>
                     </li>
                 </template>
