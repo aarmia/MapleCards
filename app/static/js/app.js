@@ -423,8 +423,7 @@ document.addEventListener('alpine:init', () => {
             });
             const who = [this.report?.character, this.report?.class, this.report?.level ? 'Lv.' + this.report.level : ''].filter(Boolean).join(' · ');
             const summaryFont = font(900, 21);
-            const summary = wrap('보유 메소 ' + this.formatMeso(budget) + ' · 추천 ' + actions.length + '개 · 기대 비용 ' + this.formatMeso(plan.cost)
-                + ' (남는 메소 ' + this.formatMeso(Math.max(0, budget - plan.cost)) + ') · 최종뎀 약 +' + plan.final_damage.toFixed(2) + '%', summaryFont, W - pad * 2);
+            const summary = wrap('보유 메소 ' + this.formatMeso(budget) + ' · 추천 ' + actions.length + '개 · 기대 비용 ' + this.formatMeso(plan.cost) + ' · 최종뎀 약 +' + plan.final_damage.toFixed(2) + '%', summaryFont, W - pad * 2);
             const headerH = pad + 40 + 30 + 14 + summary.length * 30 + 12 + 26 + 20, footerH = 64;
             const H = headerH + laid.reduce((sum, row) => sum + row.height, 0) + footerH;
 
