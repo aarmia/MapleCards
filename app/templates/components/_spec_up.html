@@ -31,6 +31,8 @@
                x-text="'추천 ' + specActions.length + '개 · 기대 비용 ' + formatMeso(specUpPlan(specActions).cost) + ' (남는 메소 ' + formatMeso(Math.max(0, (specUpBudgetMeso() || 0) - specUpPlan(specActions).cost)) + ') · 최종뎀 약 +' + specUpPlan(specActions).final_damage.toFixed(2) + '%'"></p>
             <button type="button" @click="planOpen = true"
                     class="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-black text-white hover:bg-emerald-700">요약 보기</button>
+            <button type="button" @click="specUpBudget = ''"
+                    class="shrink-0 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-black text-rose-600 hover:bg-rose-100">초기화</button>
         </div>
         <p x-show="planned && specActions.length" class="mt-1 text-[11px] font-medium text-slate-400 break-keep">
             기대 비용은 평균이라 스타포스·잠재·추가옵션은 실제로 더 들 수 있습니다. 최종뎀 합계는 추천별 증가율을 곱한 근사입니다.</p>
