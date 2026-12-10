@@ -196,7 +196,7 @@ document.addEventListener('alpine:init', () => {
         startStatusPolling() {
             this.stopStatusPolling();
             this.pollRequestStatus();
-            this.statusPollTimer = setInterval(() => this.pollRequestStatus(), 350);
+            this.statusPollTimer = setInterval(() => this.pollRequestStatus(), 700);
         },
 
         async fetchReport({ auto = false } = {}) {
@@ -402,6 +402,7 @@ document.addEventListener('alpine:init', () => {
             for (const item of this.report.results) {
                 for (const action of item.spec_up || []) rows.push(this.priceAction({ ...action, item }, unit));
             }
+            for (const action of this.report.spec_up?.symbols || []) rows.push(this.priceAction(action, unit));
             if (raw) return rows;
             // 매물 교체는 아이템마다 효율이 가장 좋은 등급 하나만 남깁니다 (시세에 따라 바뀌므로 화면에서 고릅니다).
             const bestListing = {};
@@ -448,8 +449,9 @@ document.addEventListener('alpine:init', () => {
                     }
                 }
                 if (action.axis === '스타포스') queues[queue(action)].shift();
+                const symbol = !!action.item.symbol;  // 심볼도 같은 심볼의 연속 레벨을 합칩니다 (낮은 레벨이 더 싸서 먼저 뽑힙니다)
                 const previous = result[result.length - 1];
-                if (previous && action.axis === '스타포스' && previous.axis === '스타포스'
+                if (previous && (action.axis === '스타포스' || symbol) && previous.axis === action.axis
                     && previous.item.slot === action.item.slot && previous.target_star === action.star
                     && (previous.after_chain || 0) === (action.after_chain || 0)) {
                     const perPct = previous.stat_conversion || this.report.spec_up?.final_damage_per_pct || previous.final_damage / previous.gain;
@@ -457,7 +459,8 @@ document.addEventListener('alpine:init', () => {
                     previous.gain = previous.final_damage / perPct;
                     previous.cost += action.cost;
                     previous.target_star = action.target_star;
-                    previous.label = (previous.prefix || '') + previous.star + '→' + previous.target_star + '성';
+                    previous.label = (previous.prefix || '') + previous.star + '→' + previous.target_star + (symbol ? '레벨' : '성');
+                    if (symbol) previous.stat_gain += action.stat_gain;
                     if (previous.index_gain != null || action.index_gain != null)
                         previous.index_gain = Math.round(((previous.index_gain || 0) + (action.index_gain || 0)) * 10) / 10;
                     previous.efficiency = previous.gain / (previous.cost / unit);
@@ -484,6 +487,7 @@ document.addEventListener('alpine:init', () => {
         // 카드 설명 줄: 매물 교체는 없음, 상위 교체는 세트 변화만, 나머지는 서버 설명 그대로
         specActionNote(action) {
             if (action.axis === '매물 교체') return '';
+            if (action.item.symbol) return '주스탯 +' + action.stat_gain + ' (% 미적용)';
             if (action.axis === '상위 교체') return action.set_change || '';
             return action.detail || '';
         },

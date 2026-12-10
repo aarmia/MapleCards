@@ -14,11 +14,13 @@
     <link rel="icon" href="/static/images/favicon.ico" type="image/x-icon">
     <link rel="shortcut icon" href="/static/images/favicon.ico" type="image/x-icon">
 
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind·Alpine 은 버전을 고정해 직접 서빙합니다 (둘 다 MIT). 올릴 때는 app/static/vendor 의 파일을 새 버전으로 바꾸고 이 두 줄의 이름을 고칩니다.
+         shortcut: Tailwind 는 브라우저에서 CSS 를 만드는 개발용 빌드 그대로입니다. 첫 화면이 느리다는 측정이 나오면 CLI 로 CSS 를 미리 만들어 바꿉니다. -->
+    <script src="/static/vendor/tailwind-3.4.17.js"></script>
     <script>window.MECULATOR_GRADES = {{ grades_json|safe }};</script>
     <script>window.MECULATOR_PRICING = {{ pricing_json|safe }};</script>
     <script defer src="/static/js/app.js?v={{ app_js_version }}"></script>
-    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script defer src="/static/vendor/alpine-3.17.6.min.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=Anton&family=Orbitron:wght@900&family=Cinzel:wght@900&display=swap');
         [x-cloak] { display: none !important; }

@@ -159,3 +159,14 @@ assert.deepEqual([...after.map(a => a.chain || a.label)], [2, '근원의 속삭�
 assert.equal(after[1].index_gain, 2.4);  // 합친 카드의 지수 증가는 합
 assert.ok(!after.some(a => a.label === '17→18성'));  // 교체한 칸의 지금 아이템 스타포스는 숨김
 console.log('radiant follow-up starforce after the replacement: OK');
+
+// 심볼 강화: 장비 추천과 같은 순위에 서고, 같은 심볼의 연속 레벨은 한 카드로 합칩니다
+const step = (star, cost) => ({axis: '심볼 강화', star, target_star: star + 1, label: star + '→' + (star + 1) + '레벨', cost, gain: 2, final_damage: 1,
+    stat_gain: 200, item: {slot: 's', name: '어센틱심볼 : 아르크스', part: '심볼', symbol: true}});
+app.report = {spec_up: {unit: 1e10, symbols: [step(8, 1e9), step(9, 2e9)]}, results: [
+    {slot: 'b', name: 'B', spec_up: [{axis: '잠재', gain: 1, final_damage: 1, cost: 5e9}]}]};
+const ranked = app.specUpActions();
+assert.equal(JSON.stringify(ranked.map(a => [a.item.slot, a.label || '', a.cost])), JSON.stringify([['s', '8→10레벨', 3e9], ['b', '', 5e9]]));
+assert.ok(Math.abs(ranked[0].final_damage - 2.01) < 1e-9);
+assert.equal(app.specActionNote(ranked[0]), '주스탯 +400 (% 미적용)');
+console.log('symbol upgrades rank and merge: OK');

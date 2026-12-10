@@ -6,7 +6,7 @@
             <span x-show="window.MECULATOR_PRICING?.as_of" class="ml-1 text-[11px] font-bold text-slate-400"
                   x-text="'시세 기준 ' + window.MECULATOR_PRICING?.as_of"></span></h3>
         <p class="mt-1 text-[12px] text-slate-500 leading-relaxed break-keep">
-            스타포스·잠재능력·에디셔널·추가옵션·시드링·소울 증폭 강화마다 <span class="font-bold text-slate-700">기대 비용 100억 메소당 최종뎀 증가율</span>을 추정해 높은 순으로 보여줍니다.
+            스타포스·잠재능력·에디셔널·추가옵션·시드링·소울 증폭·어센틱심볼 강화마다 <span class="font-bold text-slate-700">기대 비용 100억 메소당 최종뎀 증가율</span>을 추정해 높은 순으로 보여줍니다.
             <!-- 모바일은 첫 문장만 두고 나머지는 '자세히'로 펼칩니다 -->
             <button type="button" @click="introMore = !introMore" :aria-expanded="introMore"
                     class="md:hidden font-bold text-slate-600 underline underline-offset-2" x-text="introMore ? '접기' : '자세히'"></button>
@@ -36,7 +36,7 @@
     <template x-for="(action, index) in specActions.slice(0, specUpExpanded ? (report?.spec_up?.max || 50) : (report?.spec_up?.limit || 5))" :key="action.item.slot + action.axis + (action.variant || '') + (action.target_star || '') + (action.after_chain || '')">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm animate-fade-in">
             <div class="flex flex-wrap md:flex-nowrap items-start gap-3">
-                <div x-show="!(action.swaps?.length > 1)" @click="openItemDetail(action.item)" class="relative p-1.5 rounded-2xl cursor-pointer hover:scale-110 transition-transform active:scale-95 shrink-0"
+                <div x-show="!(action.swaps?.length > 1)" @click="action.item.symbol || openItemDetail(action.item)" class="relative p-1.5 rounded-2xl cursor-pointer hover:scale-110 transition-transform active:scale-95 shrink-0"
                      :class="specTarget(action) ? 'border-2 border-slate-200 bg-slate-50' : getBorderColor(action.item.score_ratio)">
                     <!-- 다른 아이템으로 바꾸는 추천은 그 아이템 아이콘과 매물 성(교체 뒤 스타포스는 시작 성) -->
                     <img :src="action.icon || action.item.icon" class="w-11 h-11 object-contain drop-shadow-sm" :alt="action.price_item?.name || action.item.name">
