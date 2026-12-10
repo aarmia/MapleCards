@@ -22,7 +22,6 @@
         <!-- 즐겨찾기 자리: 누르면 바로 검진, ✕ 로 삭제. 이 브라우저에만 저장됩니다 (app.js toggleFavorite).
              비어 있어도 한 줄 높이를 잡아 두고 검색창을 위쪽에 맞춰서(md:items-start), 추가해도 검색창이 움직이지 않습니다 -->
         <div class="mt-2 min-h-[30px] flex flex-wrap items-center gap-1.5" :class="report ? '' : 'justify-center'">
-            <span x-cloak x-show="!favorites.length" class="text-xs font-bold text-slate-400">진단서의 ★ 즐겨찾기를 누르면 닉네임이 여기에 저장됩니다</span>
             <template x-for="name in favorites" :key="name">
                 <span class="inline-flex items-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700">
                     <button type="button" @click="nickname = name; fetchReport()" class="pl-3 pr-1 py-1.5 hover:text-blue-600" x-text="name"></button>
