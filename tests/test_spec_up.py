@@ -212,13 +212,15 @@ class SpecUpTests(unittest.TestCase):
         # 모자 6등급의 윗잠 큐브는 정한 값: 그 값이 몫 없이 그대로 비용에 들어갑니다
         with patch.dict(SPEC_UP.listing.part_grades["모자"]["6"]["pot"], {"cost": [9000, 2000]}):
             dearer = listing_actions(row, item, context, "나이트로드", "luk", 285, {})
-        sixth = lambda found: next(a["listing_fixed"] for a in found if a["grade"] == 6)
+        def sixth(found):
+            return next(a["listing_fixed"] for a in found if a["grade"] == 6)
         self.assertAlmostEqual(sixth(dearer) - sixth(actions), 1000 * 1e8, delta=1)
         self.assertGreater(sixth(actions), 8000 * 1e8)  # 에디 큐브·불꽃·주문서가 더해짐
         # 5등급은 윗잠 큐브 몫을 한 번 더 줄입니다 (pot_cost_share)
         with patch.dict(SPEC_UP.listing.grades[4], {"pot_cost_share": 1}):
             full = listing_actions(row, item, context, "나이트로드", "luk", 285, {})
-        fixed = lambda found: next(a["listing_fixed"] for a in found if a["grade"] == 5)
+        def fixed(found):
+            return next(a["listing_fixed"] for a in found if a["grade"] == 5)
         self.assertLess(fixed(actions), fixed(full))
         self.assertEqual(listing_actions({**row, "total_score": 10_000}, item, context, "나이트로드", "luk", 285, {}), [])  # 더 좋은 장비면 없음
         # 메큘레이터 지수가 지금 지수의 min_index_gain_pct % 이상 오를 때만 추천

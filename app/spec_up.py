@@ -26,7 +26,16 @@ from app.flame_damage import rewards as flame_rewards
 from app.potential import StatContext, analyze_lines, convert_line
 from app.scoring_config import CLASSES, DATA_DIR, POTENTIAL, SCORING, SPEC_UP, STARFORCE_COST
 from app.set_projection import BOSS, DAWN, MEMBERS, PITCHED, RADIANT
-from app.weapon import _BOSS, _DAMAGE, _IED, SOUL_KEYS, WeaponContext, analyze_weapon_lines, convert_weapon_line, fixed_option_pct
+from app.weapon import (
+    _BOSS,
+    _DAMAGE,
+    _IED,
+    SOUL_KEYS,
+    WeaponContext,
+    analyze_weapon_lines,
+    convert_weapon_line,
+    fixed_option_pct,
+)
 
 ODDS = json.loads((DATA_DIR / "potential_odds.json").read_text(encoding="utf-8"))
 # 상위 아이템 교체용 카탈로그·세트 효과 표 (scripts/collect_catalog.py 가 수집, 없는 항목은 관리자가 추가)
