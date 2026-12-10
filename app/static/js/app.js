@@ -326,6 +326,7 @@ document.addEventListener('alpine:init', () => {
                 case 'OPENAPI00002':
                 case 'OPENAPI00005':
                 case 'OPENAPI00006':
+                case 'INVALID_NICKNAME': return '메이플스토리 닉네임은 한글 6자, 영문·숫자 12자까지이며 띄어쓰기가 없습니다.';
                 case 'NEXON_KEY_MISSING': return '서버 설정 문제입니다. 계속되면 운영자에게 알려주세요.';
                 default: break;
             }

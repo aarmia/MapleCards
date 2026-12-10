@@ -204,6 +204,8 @@ def _elapsed_ms(since: float) -> int:
 
 # 사용자 과실이 아니라 서버 혼잡을 뜻하는 코드. 운영 로그에서 바로 보이도록 WARNING 으로 남깁니다.
 _CONGESTION_CODES = {"QUEUE_FULL", "QUEUE_TIMEOUT", "RATE_LIMITED"}
+# 메이플스토리 닉네임은 한글 6자 · 영문/숫자 12자까지입니다.
+MAX_NICKNAME_LENGTH = 12
 
 
 @app.get("/check-items/{character_name}")
@@ -224,6 +226,10 @@ async def check_items(
         "ip_source": ip_source,
     }
     try:
+        # 닉네임이 될 수 없는 입력은 Nexon API 를 부르지 않고 돌려보냅니다 (호출 한도 보호).
+        character_name = character_name.strip()
+        if not character_name or len(character_name) > MAX_NICKNAME_LENGTH or any(ch.isspace() for ch in character_name):
+            raise AppError("닉네임을 다시 확인해주세요. 공백 없이 12자 이내입니다.", status_code=400, code="INVALID_NICKNAME")
         retry_after = rate_limiter.check(ip)
         if retry_after is not None:
             raise RateLimitedError(retry_after)

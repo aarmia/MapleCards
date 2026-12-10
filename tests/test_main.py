@@ -176,6 +176,17 @@ class MainEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(second.json()["code"], "RATE_LIMITED")
         self.assertEqual(api.ocid_calls, 1)
 
+    async def test_impossible_nickname_is_rejected_without_touching_nexon(self):
+        api = FakeNexonAPI()
+        with patch("app.main.nexon_api", api):
+            async with client() as c:
+                responses = [await c.get(f"/check-items/{name}") for name in ("%20", "가" * 13, "a%20b")]
+                trimmed = await c.get("/check-items/%20테스트%20")
+
+        self.assertEqual([(r.status_code, r.json()["code"]) for r in responses], [(400, "INVALID_NICKNAME")] * 3)
+        self.assertEqual((trimmed.status_code, trimmed.json()["character"]), (200, "테스트"))  # 앞뒤 공백은 떼고 조회
+        self.assertEqual(api.ocid_calls, 1)
+
     async def test_disconnected_client_does_not_consume_nexon_calls(self):
         api = FakeNexonAPI()
         scope = {

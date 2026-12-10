@@ -207,6 +207,7 @@ Python 버전은 저장소 루트의 `.python-version`(3.12, CI 와 같은 버�
 
 | 코드 | 상태 | 뜻 |
 |---|---|---|
+| `INVALID_NICKNAME` | 400 | 닉네임이 될 수 없는 입력(빈 값 · 공백 포함 · 12자 초과). Nexon API 를 호출하지 않습니다 |
 | `CHARACTER_NOT_FOUND` | 404 | 없는 닉네임 (Nexon OPENAPI00004) |
 | `OPENAPI00005` / `OPENAPI00002` / `OPENAPI00006` | 503 / 503 / 502 | 잘못된 키 · 권한 없음 · 잘못된 경로. 운영자 확인 필요, CRITICAL 로그 |
 | `OPENAPI00007` | 429 | Nexon 호출량 초과 |
