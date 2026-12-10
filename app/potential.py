@@ -256,15 +256,19 @@ def reference_context(char_class, main_stat: str) -> StatContext:
 def standard_context(char_class, main_stat: str) -> StatContext:
     """메큘레이터 지수의 공통 기준 캐릭터 (potential.toml [standard]). 직업·주스탯 종류만 그 캐릭터 것을 씁니다."""
     std = POTENTIAL.standard
+    weight = stat_weight(char_class)
+    # 기준 캐릭터의 주스탯은 일반 직업 단위(w = 4)입니다. 데몬어벤져는 HP 14 가 주스탯 1 몫(w = 4 ÷ 14)이라
+    # HP 단위로 옮겨야 스탯 공격력이 같은 기준 캐릭터가 됩니다. 그대로 두면 고정 HP 가 주스탯처럼 환산되어 지수가 몇 배로 커집니다.
+    scale = CLASSES.stat_weight.default / weight if main_stat == "hp" else 1.0
     return StatContext(
         main_stat=main_stat,
         main_names=main_names(main_stat),
         sub_names=secondary_names(char_class, main_stat),
-        stat_weight=stat_weight(char_class),
-        base_stat=float(std.base_stat),
+        stat_weight=weight,
+        base_stat=float(std.base_stat) * scale,
         stat_pct=float(std.stat_pct),
-        exempt_stat=float(std.exempt_stat),
-        final_main=float(std.final_main),
+        exempt_stat=float(std.exempt_stat) * scale,
+        final_main=float(std.final_main) * scale,
         final_sub=float(std.final_sub),
         attack=float(std.attack),
         attack_multiplier=float(std.attack_multiplier),
@@ -427,6 +431,8 @@ def best_armor_total(kind: str, part: str, context: StatContext, char_level: int
     table = config.raw[tier_name]
     part_table = (table.get("parts") or {}).get(part, {})
     fixed = part_table.get(f"{kind}_total", table.get(f"{kind}_total"))
+    if context.main_stat == "hp":  # 최대 HP% 줄은 같은 등급의 주스탯% 줄보다 수치가 큽니다
+        fixed = part_table.get(f"{kind}_total_hp", table.get(f"{kind}_total_hp", fixed))
     if fixed is not None:  # 고정 기준 만점 (유효 스탯%)
         return float(fixed)
     main = "최대 HP" if context.main_stat == "hp" else ("STR" if context.main_stat == "all_stat" else context.main_label)

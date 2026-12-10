@@ -23,7 +23,7 @@ from app.character_profile import (
     build_character_profile,
     build_stat_context,
 )
-from app.potential import convert_line, reference_context
+from app.potential import best_armor_total, convert_line, reference_context, standard_context
 from app.scoring_config import CLASSES, POTENTIAL
 
 
@@ -443,6 +443,27 @@ class PotentialOptionTests(unittest.TestCase):
         self.assertAlmostEqual(grades["공격력 +10"], round(10 * context.pct_per_attack / context.pct_per_flat, 2))
         self.assertAlmostEqual(sum(grades.values()), calculate_item_score(option, "섀도어", "luk", context), places=1)
 
+
+
+class DemonAvengerStandardTests(unittest.TestCase):
+    """데몬어벤져(주스탯 HP)의 메큘레이터 지수 기준과 에디셔널 만점"""
+
+    def test_standard_character_has_same_stat_attack_in_hp_units(self):
+        hero, avenger = standard_context("히어로", "str"), standard_context("데몬어벤져", "hp")
+        # 스탯 공격력이 같은 기준 캐릭터여야 공/마·크뎀 계수가 다른 직업과 같은 수준이 됩니다
+        self.assertAlmostEqual(avenger.stat_weight * avenger.final_main, hero.stat_weight * hero.final_main, delta=hero.final_main * 0.001)
+        self.assertAlmostEqual(avenger.pct_per_attack, hero.pct_per_attack, delta=hero.pct_per_attack * 0.05)
+        # HP 14 가 주스탯 1 몫: 고정 HP 를 주스탯처럼 환산하면 지수가 몇 배로 커집니다
+        self.assertAlmostEqual(avenger.pct_per_flat * 14, hero.pct_per_flat, delta=hero.pct_per_flat * 0.05)
+
+    def test_additional_benchmark_uses_hp_line_values(self):
+        hero, avenger = standard_context("히어로", "str"), standard_context("데몬어벤져", "hp")
+        for level, stat_best, hp_best in ((200, 20, 27), (250, 23, 30)):
+            self.assertEqual(best_armor_total("additional_potential", "벨트", hero, 275, level), stat_best)
+            self.assertEqual(best_armor_total("additional_potential", "벨트", avenger, 275, level), hp_best)
+            # 최대 HP 최상 3줄이 만점과 같습니다 (만점을 넘지 않음)
+            lines = ("최대 HP +11%", "최대 HP +8%", "최대 HP +8%") if level == 200 else ("최대 HP +12%", "최대 HP +9%", "최대 HP +9%")
+            self.assertEqual(sum(convert_line(line, avenger, 275)[0] for line in lines), hp_best)
 
 
 class OverallRankTests(unittest.TestCase):
