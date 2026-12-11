@@ -11,6 +11,7 @@ const pricing = JSON.parse(execFileSync(python, ['-c',
     { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }));
 
 const stored = {};
+const visits = [];  // 창이 쌓고 되돌린 방문 기록
 let factory;
 const doc = { addEventListener: (_name, callback) => callback(), body: { style: {} }, activeElement: null };
 vm.runInNewContext(fs.readFileSync('app/static/js/app.js', 'utf8'), {
@@ -18,6 +19,7 @@ vm.runInNewContext(fs.readFileSync('app/static/js/app.js', 'utf8'), {
     Alpine: { data: (_name, callback) => { factory = callback; } },
     window: { MECULATOR_PRICING: pricing },
     localStorage: { setItem(key, value) { stored[key] = value; }, getItem(key) { return stored[key] ?? null; } },
+    history: { pushState() { visits.push('push'); }, back() { visits.push('back'); } },
 });
 const app = factory();
 
@@ -261,4 +263,11 @@ app.modalChanged(true);
 assert.equal(JSON.stringify([app.$root.inert, doc.body.style.overflow, refocused]), JSON.stringify([true, 'hidden', 0]));
 app.modalChanged(false);
 assert.equal(JSON.stringify([app.$root.inert, doc.body.style.overflow, refocused]), JSON.stringify([false, '', 1]));
+// 열 때 방문 기록을 하나 쌓아 휴대폰 뒤로가기로 닫히게 하고, 버튼으로 닫으면 그 기록을 되돌립니다
+assert.equal(visits.join(), 'push,back');
+// 뒤로가기로 닫힌 경우(popstate)는 기록이 이미 빠져 있으므로 다시 되돌리지 않습니다
+app.modalChanged(true);
+app.modalInHistory = false;
+app.modalChanged(false);
+assert.equal(visits.join(), 'push,back,push');
 console.log('dialogs lock the page behind them and give focus back: OK');

@@ -114,6 +114,7 @@ document.addEventListener('alpine:init', () => {
         showDetail: false,
         planOpen: false,     // 예산 계획 창 (_spec_up.html). 창 3개가 뒤 화면을 함께 잠그도록 여기 둡니다 (modalChanged)
         modalOpener: null,   // 창을 열기 직전에 초점이 있던 요소
+        modalInHistory: false,  // 창을 열면서 쌓은 방문 기록이 아직 남아 있는지 (modalChanged)
         showPowerNote: false,
         selectedItem: null,
         labelMap: {
@@ -1028,8 +1029,11 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             this.loadFavorites();
-            // 상세 시트는 휴대폰 뒤로가기로 닫힙니다. 열 때 기록을 하나 쌓고, 뒤로가기(popstate)에 닫습니다.
-            window.addEventListener('popstate', () => { this.showDetail = false; });
+            // 창 3개는 휴대폰 뒤로가기로 닫힙니다. 열 때 기록을 하나 쌓고(modalChanged), 뒤로가기(popstate)에 닫습니다.
+            window.addEventListener('popstate', () => {
+                this.modalInHistory = false;
+                this.showDetail = this.showHelp = this.planOpen = false;
+            });
             this.$watch('showDetail || showHelp || planOpen', open => this.modalChanged(open));
         },
 
@@ -1039,7 +1043,14 @@ document.addEventListener('alpine:init', () => {
         modalChanged(open) {
             document.body.style.overflow = open ? 'hidden' : '';
             this.$root.inert = open;
-            if (!open) return this.modalOpener?.focus?.({ preventScroll: true });  // 닫으면 열기 전 자리로
+            if (!open) {
+                // 버튼·Esc 로 닫았으면 열 때 쌓은 기록을 되돌립니다. 뒤로가기로 닫힌 경우는 이미 빠져 있습니다 (popstate)
+                if (this.modalInHistory) { this.modalInHistory = false; history.back(); }
+                return this.modalOpener?.focus?.({ preventScroll: true });  // 닫으면 열기 전 자리로
+            }
+            // 기록을 쌓았는지는 history.state 가 아니라 여기서 기억합니다: 새로고침하면 state 는 남고 쌓은 기록은 의미가 없어집니다
+            history.pushState({ meculatorModal: true }, '');
+            this.modalInHistory = true;
             this.modalOpener = document.activeElement;
             // x-show 는 갱신 중에 건 requestAnimationFrame 에서 보이게 하므로, 갱신이 끝난 뒤에 건 것이라야 그다음에 옵니다
             this.$nextTick(() => requestAnimationFrame(() => {
@@ -1050,14 +1061,11 @@ document.addEventListener('alpine:init', () => {
 
         openItemDetail(item) {
             this.selectedItem = item;
-            if (!this.showDetail) history.pushState({ meculatorDetail: true }, '');
             this.showDetail = true;
         },
 
         closeDetail() {
-            if (!this.showDetail) return;
-            if (history.state?.meculatorDetail) history.back();  // popstate 가 showDetail 을 끕니다
-            else this.showDetail = false;
+            this.showDetail = false;
         },
 
         getSafeValue(val) {
