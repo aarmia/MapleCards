@@ -2,15 +2,15 @@
 <!-- 추천 목록은 리포트·시세가 바뀔 때만 한 번 계산해 specActions 에 둡니다 (화면을 그릴 때마다 다시 계산하지 않음) -->
 <!-- planned(예산 계획 여부)도 목록과 같은 순간에 바꿉니다: 따로 읽으면 예산을 넣는 순간 전체 카드를 한 번 그렸다가 줄입니다 -->
 <div class="space-y-3" x-data="{ specActions: [], planned: false }" x-effect="specActions = specUpVisibleActions(); planned = !!specUpBudgetMeso()">
-    <div x-data="{ introMore: false }" class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm">
-        <h3 class="font-black text-slate-800">스펙업 추천
-            <span x-show="window.MECULATOR_PRICING?.as_of" class="ml-1 text-[11px] font-bold text-slate-400"
+    <div x-data="{ introMore: false }" class="bg-white rounded-lg border border-neutral-200 p-4 md:p-5 shadow-sm">
+        <h3 class="font-bold text-neutral-800">스펙업 추천
+            <span x-show="window.MECULATOR_PRICING?.as_of" class="ml-1 text-[11px] font-bold text-neutral-400"
                   x-text="'시세 기준 ' + window.MECULATOR_PRICING?.as_of"></span></h3>
-        <p class="mt-1 text-[12px] text-slate-500 leading-relaxed break-keep">
-            스타포스·잠재능력·에디셔널·추가옵션·시드링·소울 증폭·어센틱심볼 강화마다 <span class="font-bold text-slate-700">기대 비용 100억 메소당 최종뎀 증가율</span>을 추정해 높은 순으로 보여줍니다.
+        <p class="mt-1 text-[12px] text-neutral-500 leading-relaxed break-keep">
+            스타포스·잠재능력·에디셔널·추가옵션·시드링·소울 증폭·어센틱심볼 강화마다 <span class="font-bold text-neutral-700">기대 비용 100억 메소당 최종뎀 증가율</span>을 추정해 높은 순으로 보여줍니다.
             <!-- 모바일은 첫 문장만 두고 나머지는 '자세히'로 펼칩니다 -->
             <button type="button" @click="introMore = !introMore" :aria-expanded="introMore"
-                    class="md:hidden font-bold text-slate-600 underline underline-offset-2" x-text="introMore ? '접기' : '자세히'"></button>
+                    class="md:hidden font-bold text-neutral-600 underline underline-offset-2" x-text="introMore ? '접기' : '자세히'"></button>
             <span :class="introMore ? '' : 'hidden md:inline'">
             주스탯% 환산 증가량도 함께 표시합니다.
             스타포스는 샤타 이벤트(15~16 미포함) 기준이고, 노작 시세는 직접 바꿀 수 있습니다.
@@ -28,16 +28,16 @@
                 class="mt-3 w-full rounded-md px-4 py-3 text-sm font-bold tracking-wide text-white break-keep transition-colors duration-200 bg-emerald-600 hover:bg-emerald-700 focus:ring-2 focus:ring-offset-2 focus:ring-emerald-700 focus:outline-none"
                 x-text="planned ? '예산 수정 · 보유 메소 ' + specUpBudget + '억' : '보유 메소로 예산 계획 짜기'"></button>
         <div x-show="planned && specActions.length" class="mt-2 flex flex-wrap items-center gap-2 bg-emerald-50 rounded-lg p-3">
-            <p class="w-full sm:w-auto sm:flex-1 text-sm font-black text-emerald-700 break-keep"
+            <p class="w-full sm:w-auto sm:flex-1 text-sm font-bold text-emerald-700 break-keep"
                x-text="'추천 ' + specActions.length + '개 · 기대 비용 ' + formatMeso(specUpPlan(specActions).cost) + ' (남는 메소 ' + formatMeso(Math.max(0, (specUpBudgetMeso() || 0) - specUpPlan(specActions).cost)) + ') · 최종뎀 약 +' + specUpPlan(specActions).final_damage.toFixed(2) + '%'"></p>
             <button type="button" @click="planOpen = true"
                     class="flex-1 sm:flex-none shrink-0 rounded-md px-3 py-1.5 text-xs font-bold tracking-wide text-white transition-colors duration-200 bg-emerald-600 hover:bg-emerald-700 focus:ring-2 focus:ring-offset-2 focus:ring-emerald-700 focus:outline-none">요약 보기</button>
             <button type="button" @click="specUpBudget = ''"
                     class="flex-1 sm:flex-none shrink-0 px-3 py-1.5 text-xs font-bold tracking-wide rounded-md bg-rose-50 text-rose-600 transition-colors duration-100 hover:text-rose-700 hover:bg-rose-100 focus:ring-2 focus:ring-offset-2 focus:ring-rose-100 focus:outline-none">초기화</button>
         </div>
-        <p x-show="planned && specActions.length" class="mt-1 text-[11px] font-medium text-slate-400 break-keep">
+        <p x-show="planned && specActions.length" class="mt-1 text-[11px] font-medium text-neutral-400 break-keep">
             기대 비용은 평균이라 스타포스·잠재·추가옵션은 실제로 더 들 수 있습니다. 최종뎀 합계는 추천별 증가율을 곱한 근사입니다.</p>
-        <details class="mt-3 text-xs text-slate-600">
+        <details class="mt-3 text-xs text-neutral-600">
             <summary class="cursor-pointer font-bold py-1">계산 가정과 지원 한계 확인</summary>
             <ul class="mt-2 list-disc pl-5 space-y-2 leading-relaxed break-keep">
                 <template x-for="(assumption, i) in (report?.spec_up?.assumptions || [])" :key="i">
@@ -47,36 +47,36 @@
         </details>
     </div>
 
-    <p x-show="!specActions.length && planned" class="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-4">이 메소 안에서 할 수 있는 추천이 없습니다. 예산을 늘리거나 지우면 추천이 보입니다.</p>
-    <p x-show="!specActions.length && !planned" class="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-4">추천할 강화가 없습니다. 무기는 소울 증폭만, 보조무기·엠블렘·일반 특수 장비는 미지원이며, 시드링은 리레·컨티 4→5·5→6레벨만 지원합니다.</p>
+    <p x-show="!specActions.length && planned" class="text-sm text-neutral-500 bg-white rounded-lg border border-neutral-200 p-4">이 메소 안에서 할 수 있는 추천이 없습니다. 예산을 늘리거나 지우면 추천이 보입니다.</p>
+    <p x-show="!specActions.length && !planned" class="text-sm text-neutral-500 bg-white rounded-lg border border-neutral-200 p-4">추천할 강화가 없습니다. 무기는 소울 증폭만, 보조무기·엠블렘·일반 특수 장비는 미지원이며, 시드링은 리레·컨티 4→5·5→6레벨만 지원합니다.</p>
 
     <template x-for="(action, index) in specActions.slice(0, planned ? specActions.length : specUpCount(specActions.length))" :key="action.item.slot + action.axis + (action.variant || '') + (action.target_star || '') + (action.after_chain || '')">
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 md:p-5 shadow-sm animate-fade-in">
+        <div class="bg-white rounded-lg border border-neutral-200 p-4 md:p-5 shadow-sm animate-fade-in">
             <div class="flex flex-wrap md:flex-nowrap items-start gap-3">
-                <div x-show="!(action.swaps?.length > 1)" @click="action.item.symbol || openItemDetail(action.item)" class="relative p-1.5 rounded-2xl cursor-pointer hover:scale-110 transition-transform active:scale-95 shrink-0"
-                     :class="specTarget(action) ? 'border-2 border-slate-200 bg-slate-50' : getBorderColor(action.item.score_ratio)">
+                <div x-show="!(action.swaps?.length > 1)" @click="action.item.symbol || openItemDetail(action.item)" class="relative p-1.5 rounded-lg cursor-pointer hover:scale-110 transition-transform active:scale-95 shrink-0"
+                     :class="specTarget(action) ? 'border-2 border-neutral-200 bg-neutral-50' : getBorderColor(action.item.score_ratio)">
                     <!-- 다른 아이템으로 바꾸는 추천은 그 아이템 아이콘과 매물 성(교체 뒤 스타포스는 시작 성) -->
                     <img :src="action.icon || action.item.icon" class="w-11 h-11 object-contain drop-shadow-sm" :alt="action.price_item?.name || action.item.name">
-                    <span x-show="(action.icon ? (action.star || action.target_star) : action.item.star) > 0" class="absolute -top-2 -right-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full border-2 border-white shadow-sm bg-slate-900 text-white"
+                    <span x-show="(action.icon ? (action.star || action.target_star) : action.item.star) > 0" class="absolute -top-2 -right-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full border-2 border-white shadow-sm bg-neutral-900 text-white"
                           x-text="(action.icon ? (action.star || action.target_star) : action.item.star) + '★'"></span>
                 </div>
                 <div class="flex-1 min-w-0">
-                    <p class="text-[10px] font-black tracking-widest uppercase text-slate-400"
+                    <p class="text-[10px] font-bold tracking-widest uppercase text-neutral-400"
                        x-text="'Priority ' + (index + 1) + ' · ' + (action.swaps?.length > 1 ? action.swaps.length + '부위 한꺼번에' : action.item.part)"></p>
                     <!-- 아이콘이 바꿀 아이템이면 제목도 그 아이템으로 맞추고, 지금 아이템은 작게 둡니다 -->
-                    <h3 x-show="!(action.swaps?.length > 1)" class="font-black text-slate-800 tracking-tight text-base leading-snug break-keep" x-text="specTarget(action) || action.item.name"></h3>
-                    <p x-show="specTarget(action)" class="text-[11px] font-bold text-slate-400 break-keep" x-text="'지금 ' + action.item.name + '에서 교체'"></p>
+                    <h3 x-show="!(action.swaps?.length > 1)" class="font-bold text-neutral-800 tracking-tight text-base leading-snug break-keep" x-text="specTarget(action) || action.item.name"></h3>
+                    <p x-show="specTarget(action)" class="text-[11px] font-bold text-neutral-400 break-keep" x-text="'지금 ' + action.item.name + '에서 교체'"></p>
                     <!-- 여러 아이템을 한꺼번에 바꾸는 추천: 한 상자 안에 칸마다 한 줄 (바꿀 아이템, 아래에 칸 · 지금 아이템).
                          목표 성은 아래 설명(18성 · …)에 있어 아이콘의 성 배지는 두지 않습니다. -->
-                    <div x-show="action.swaps?.length > 1" class="mt-1.5 rounded-xl border border-slate-100 bg-slate-50/70 divide-y divide-slate-100">
+                    <div x-show="action.swaps?.length > 1" class="mt-1.5 rounded-md border border-neutral-100 bg-neutral-50/70 divide-y divide-neutral-100">
                         <template x-for="swap in (action.swaps || [])" :key="swap.slot">
                             <div class="flex items-center gap-2.5 px-2.5 py-2">
-                                <div class="p-0.5 rounded-lg border border-slate-200 bg-white shrink-0">
+                                <div class="p-0.5 rounded-lg border border-neutral-200 bg-white shrink-0">
                                     <img :src="swap.icon || action.item.icon" class="w-8 h-8 object-contain" :alt="swap.to">
                                 </div>
                                 <div class="min-w-0">
-                                    <p class="text-sm font-black text-slate-800 leading-tight break-keep" x-text="swap.to"></p>
-                                    <p class="text-[11px] font-bold text-slate-400 leading-tight break-keep"
+                                    <p class="text-sm font-bold text-neutral-800 leading-tight break-keep" x-text="swap.to"></p>
+                                    <p class="text-[11px] font-bold text-neutral-400 leading-tight break-keep"
                                        x-text="swap.slot + (swap.from ? ' · 지금 ' + swap.from + '에서 교체' : '')"></p>
                                 </div>
                             </div>
@@ -85,18 +85,18 @@
                     <!-- 예산 계획에서 한 아이템의 추천을 묶은 카드(action.parts)는 추천마다 한 줄, 그 외는 한 줄 -->
                     <template x-for="(part, partIndex) in (action.parts || [action])" :key="partIndex">
                     <div>
-                    <p class="mt-1 text-[13px] font-bold text-slate-700 break-keep">
-                        <span class="inline-block mr-1 text-[10px] px-1.5 py-0.5 rounded font-black text-white align-middle"
+                    <p class="mt-1 text-[13px] font-bold text-neutral-700 break-keep">
+                        <span class="inline-block mr-1 text-[10px] px-2 py-0.5 rounded-full font-semibold text-white align-middle"
                               :class="part.listing_fixed !== undefined ? 'bg-green-700' : 'bg-blue-600'" x-text="part.axis"></span>
                         <span x-text="specActionLabel(part)"></span>
-                        <span x-show="action.parts" class="ml-1 text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap"
+                        <span x-show="action.parts" class="ml-1 text-[11px] font-bold text-neutral-400 tabular-nums whitespace-nowrap"
                               x-text="'최종뎀 +' + part.final_damage.toFixed(2) + '% · ' + formatMeso(part.cost)"></span>
                     </p>
                     <!-- 교체 카드는 기대 비용 계산식을 보여주지 않습니다: 매물 교체는 설명 없음, 상위 교체는 세트 변화만 -->
                     <!-- 부연 설명(바뀌는 옵션·가정·대표 구성)은 모바일에서 숨깁니다: 좁은 화면에서는 카드가 길어져 핵심이 묻힙니다 -->
                     <div class="hidden md:block">
-                    <p x-show="specActionNote(part)" class="mt-1 text-[11px] font-medium text-slate-400 leading-snug break-keep" x-text="specActionNote(part)"></p>
-                    <p x-show="part.combo" class="mt-0.5 text-[11px] font-bold text-slate-500 break-keep"
+                    <p x-show="specActionNote(part)" class="mt-1 text-[11px] font-medium text-neutral-400 leading-snug break-keep" x-text="specActionNote(part)"></p>
+                    <p x-show="part.combo" class="mt-0.5 text-[11px] font-bold text-neutral-500 break-keep"
                        x-text="'대표 구성: ' + part.combo + ' (성공의 ' + Math.round((part.combo_share || 0) * 100) + '%)'"></p>
                     </div>
                     </div>
@@ -106,43 +106,43 @@
                 <div class="basis-full md:basis-auto shrink-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg bg-emerald-50/60 px-2.5 py-1.5
                             md:block md:text-right md:bg-transparent md:p-0">
                     <!-- 메큘레이터 지수 증가 (매물·상위 교체는 계산값, 나머지는 같은 축 비율로 추정) -->
-                    <p x-show="action.index_gain != null" class="order-2 md:order-none text-[12px] font-black text-blue-600 tabular-nums whitespace-nowrap ml-auto md:ml-0"
+                    <p x-show="action.index_gain != null" class="order-2 md:order-none text-[12px] font-bold text-blue-600 tabular-nums whitespace-nowrap ml-auto md:ml-0"
                        x-text="'메큘레이터 지수 +' + action.index_gain + 'P'"></p>
-                    <p class="order-first md:order-none text-lg md:text-2xl font-black text-emerald-600 tabular-nums leading-tight whitespace-nowrap"
+                    <p class="order-first md:order-none text-lg md:text-2xl font-bold text-emerald-600 tabular-nums leading-tight whitespace-nowrap"
                        x-text="'최종뎀 +' + (action.final_damage ?? 0).toFixed(2) + '%'"></p>
                 </div>
             </div>
 
             <div class="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2 text-[12px]">
-                <div class="rounded-lg bg-slate-50 px-2.5 py-2" :class="action.price_items?.length > 1 ? 'md:col-span-2' : ''">
-                    <p class="text-[10px] font-bold text-slate-400">주스탯% 환산 증가</p>
-                    <p class="font-black text-slate-700 tabular-nums" x-text="'+' + action.gain.toFixed(2) + '%'"></p>
+                <div class="rounded-lg bg-neutral-50 px-2.5 py-2" :class="action.price_items?.length > 1 ? 'md:col-span-2' : ''">
+                    <p class="text-[10px] font-bold text-neutral-400">주스탯% 환산 증가</p>
+                    <p class="font-bold text-neutral-700 tabular-nums" x-text="'+' + action.gain.toFixed(2) + '%'"></p>
                 </div>
-                <div class="rounded-lg bg-slate-50 px-2.5 py-2" :class="action.price_items?.length > 1 ? 'md:col-span-2' : ''">
-                    <p class="text-[10px] font-bold text-slate-400">기대 비용</p>
-                    <p class="font-black text-slate-700 tabular-nums" x-text="formatMeso(action.cost)"></p>
+                <div class="rounded-lg bg-neutral-50 px-2.5 py-2" :class="action.price_items?.length > 1 ? 'md:col-span-2' : ''">
+                    <p class="text-[10px] font-bold text-neutral-400">기대 비용</p>
+                    <p class="font-bold text-neutral-700 tabular-nums" x-text="formatMeso(action.cost)"></p>
                 </div>
                 <template x-for="(part, partIndex) in (action.parts || [action])" :key="partIndex">
                 <div class="contents">
                 <template x-if="part.chance !== undefined">
-                    <div class="rounded-lg bg-slate-50 px-2.5 py-2">
-                        <p class="text-[10px] font-bold text-slate-400" x-text="(action.parts ? part.axis + ' ' : '') + '1회 성공 확률'"></p>
-                        <p class="font-black text-slate-700 tabular-nums" x-text="(part.chance * 100).toFixed(part.chance >= 0.01 ? 2 : 4) + '%'"></p>
+                    <div class="rounded-lg bg-neutral-50 px-2.5 py-2">
+                        <p class="text-[10px] font-bold text-neutral-400" x-text="(action.parts ? part.axis + ' ' : '') + '1회 성공 확률'"></p>
+                        <p class="font-bold text-neutral-700 tabular-nums" x-text="(part.chance * 100).toFixed(part.chance >= 0.01 ? 2 : 4) + '%'"></p>
                     </div>
                 </template>
                 <template x-if="part.tries !== undefined">
-                    <div class="hidden md:block rounded-lg bg-slate-50 px-2.5 py-2">
-                        <p class="text-[10px] font-bold text-slate-400" x-text="(action.parts ? part.axis + ' ' : '') + '평균 재설정'"></p>
-                        <p class="font-black text-slate-700 tabular-nums" x-text="Math.ceil(part.tries).toLocaleString() + '회'"></p>
+                    <div class="hidden md:block rounded-lg bg-neutral-50 px-2.5 py-2">
+                        <p class="text-[10px] font-bold text-neutral-400" x-text="(action.parts ? part.axis + ' ' : '') + '평균 재설정'"></p>
+                        <p class="font-bold text-neutral-700 tabular-nums" x-text="Math.ceil(part.tries).toLocaleString() + '회'"></p>
                     </div>
                 </template>
                 <template x-if="part.steps && part.steps.length">
-                    <div x-data="{ stepsExpanded: false }" class="col-span-2 md:col-span-4 rounded-lg border border-slate-100 px-2.5 py-2">
+                    <div x-data="{ stepsExpanded: false }" class="col-span-2 md:col-span-4 rounded-lg border border-neutral-100 px-2.5 py-2">
                         <div class="flex items-center justify-between gap-2 mb-1">
-                            <p class="text-[10px] font-bold text-slate-400" x-text="'단계별 목표 (현재 ' + part.current_grade + '급)'"></p>
+                            <p class="text-[10px] font-bold text-neutral-400" x-text="'단계별 목표 (현재 ' + part.current_grade + '급)'"></p>
                             <button type="button" x-show="part.steps.length > 1" @click="stepsExpanded = !stepsExpanded"
                                     :aria-expanded="stepsExpanded" :aria-label="stepsExpanded ? '추가옵션 목표 접기' : '추가옵션 전체 목표 보기'"
-                                    class="inline-flex items-center gap-1 min-h-8 px-2 text-[11px] font-bold text-slate-600 hover:text-slate-900 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
+                                    class="inline-flex items-center gap-1 min-h-8 px-2 text-[11px] font-bold text-neutral-600 hover:text-neutral-900 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
                                 <span x-text="stepsExpanded ? '접기' : '더보기 (' + part.steps.length + ')'"></span>
                                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"
                                      class="w-4 h-4 transition-transform" :class="stepsExpanded ? 'rotate-180' : ''">
@@ -151,10 +151,10 @@
                             </button>
                         </div>
                         <div class="grid grid-cols-[auto_1fr_1fr_auto] gap-x-2 md:gap-x-3 gap-y-0.5 text-[11px] tabular-nums">
-                            <span class="font-bold text-slate-400">목표</span><span class="font-bold text-slate-400 text-right">확률</span>
-                            <span class="font-bold text-slate-400 text-right">기대 비용</span><span class="font-bold text-slate-400 text-right">최종뎀/100억</span>
+                            <span class="font-bold text-neutral-400">목표</span><span class="font-bold text-neutral-400 text-right">확률</span>
+                            <span class="font-bold text-neutral-400 text-right">기대 비용</span><span class="font-bold text-neutral-400 text-right">최종뎀/100억</span>
                             <template x-for="step in (stepsExpanded ? part.steps : part.steps.slice(0, 1))" :key="step.plus">
-                                <div class="contents" :class="step.plus === part.steps.reduce((a, b) => b.damage_efficiency > a.damage_efficiency ? b : a).plus ? 'text-emerald-700 font-black' : 'text-slate-600 font-bold'">
+                                <div class="contents" :class="step.plus === part.steps.reduce((a, b) => b.damage_efficiency > a.damage_efficiency ? b : a).plus ? 'text-emerald-700 font-bold' : 'text-neutral-600 font-bold'">
                                     <span x-text="'+' + step.plus + '급 (' + step.target + ')'"></span>
                                     <span class="text-right" x-text="(step.chance * 100).toFixed(step.chance >= 0.01 ? 2 : 4) + '%'"></span>
                                     <span class="text-right" x-text="formatMeso(step.cost)"></span>
@@ -176,13 +176,13 @@
                             <!-- 화살표·휠로 바뀌지 않는 텍스트 입력. 타이핑마다 검사해 숫자면 바로 반영, 아니면 빨간 테두리 -->
                             <input type="text" inputmode="decimal" autocomplete="off" x-data="{ draft: null }"
                                    @focus="freezeSpecUp(specActions)" @blur="draft = null; unfreezeSpecUp()" @keydown.enter="$event.target.blur()"
-                                   class="w-20 rounded border bg-white px-2 py-1 text-right font-black text-slate-700 tabular-nums"
-                                   :class="draft !== null && !priceValid(draft) ? 'border-red-400' : 'border-amber-200'"
+                                   class="w-20 h-8 px-2 py-1 text-right font-bold text-neutral-700 tabular-nums bg-white border rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-400"
+                                   :class="draft !== null && !priceValid(draft) ? 'border-red-400' : 'border-neutral-300'"
                                    :value="draft ?? materialPrice(part)"
                                    @input="draft = cleanPriceInput($event); if (priceValid(draft)) setMaterialPrice(part, draft)">
-                            <span class="text-[11px] font-bold text-slate-500">억</span>
+                            <span class="text-[11px] font-bold text-neutral-500">억</span>
                             <button type="button" x-show="materialPriceCustom(part)" @click="resetMaterialPrice(part)"
-                                    class="ml-auto text-[10px] font-bold text-slate-400 hover:text-slate-600 underline">기본 시세로</button>
+                                    class="ml-auto text-[10px] font-bold text-neutral-400 hover:text-neutral-600 underline">기본 시세로</button>
                         </label>
                     </div>
                 </template>
@@ -194,14 +194,14 @@
                                   x-text="(part.price_items && part.price_items.length > 1) || specTarget(part) ? priced.price_item.name + ' 노작 시세' : '노작 시세'"></span>
                             <input type="text" inputmode="decimal" autocomplete="off" x-data="{ draft: null }"
                                    @focus="freezeSpecUp(specActions)" @blur="draft = null; unfreezeSpecUp()" @keydown.enter="$event.target.blur()"
-                                   class="w-24 rounded border bg-white px-2 py-1 text-right font-black text-slate-700 tabular-nums"
-                                   :class="draft !== null && !priceValid(draft) ? 'border-red-400' : 'border-amber-200'"
+                                   class="w-24 h-8 px-2 py-1 text-right font-bold text-neutral-700 tabular-nums bg-white border rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-400"
+                                   :class="draft !== null && !priceValid(draft) ? 'border-red-400' : 'border-neutral-300'"
                                    :value="draft ?? specUpPrice(priced)"
                                    @input="draft = cleanPriceInput($event); if (priceValid(draft)) setSpecUpPrice(priced, draft)">
-                            <span class="text-[11px] font-bold text-slate-500">억</span>
+                            <span class="text-[11px] font-bold text-neutral-500">억</span>
                             <span x-show="!specUpPriceCustom(priced) && !basePriceRegistered(priced)" class="text-[10px] font-bold text-amber-600">기본값</span>
                             <button type="button" x-show="specUpPriceCustom(priced)" @click="resetSpecUpPrice(priced)"
-                                    class="ml-auto text-[10px] font-bold text-slate-400 hover:text-slate-600 underline">기본 시세로</button>
+                                    class="ml-auto text-[10px] font-bold text-neutral-400 hover:text-neutral-600 underline">기본 시세로</button>
                         </label>
                     </div>
                 </template>
@@ -212,10 +212,10 @@
     </template>
 
     <p x-show="!planned && specActions.length > specUpCap(specActions.length) && specUpCount(specActions.length) >= specUpCap(specActions.length)"
-       class="text-center text-sm font-bold text-slate-400 py-2">너무나도 먼 미래입니다...</p>
+       class="text-center text-sm font-bold text-neutral-400 py-2">너무나도 먼 미래입니다...</p>
 
     <button type="button" x-show="!planned && specActions.length > (report?.spec_up?.limit || 5)" @click="specUpMore(specActions.length)"
-            class="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50"
+            class="inline-flex items-center justify-center w-full px-4 py-2.5 text-sm font-bold tracking-wide transition-colors duration-200 bg-white border rounded-md text-neutral-600 hover:text-neutral-800 border-neutral-200 hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-200/60"
             x-text="specUpCount(specActions.length) >= specUpCap(specActions.length) ? '접기' : '20개 더 보기 (' + specUpCount(specActions.length) + ' / ' + specUpCap(specActions.length) + ')'"></button>
     <!-- 예산 계획 창: 보유 메소 입력 + 담은 추천을 아이콘·이름·강화(교체) 내용만으로 한눈에.
          틀은 아이템 상세·안내 창과 같습니다 (_modals.html 맨 위 설명, 스크롤 잠금·초점은 app.js modalChanged).
@@ -226,13 +226,13 @@
         <div x-show="planOpen" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="ease-in duration-300" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" @click="planOpen = false" class="absolute inset-0 w-full h-full bg-black/40"></div>
         <div x-show="planOpen" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
              role="dialog" aria-modal="true" aria-label="예산 계획" tabindex="-1"
-             class="relative bg-white rounded-lg shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden flex flex-col max-h-[85vh] focus:outline-none">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+             class="relative bg-white rounded-lg shadow-2xl max-w-lg w-full border border-neutral-200 overflow-hidden flex flex-col max-h-[85vh] focus:outline-none">
+            <div class="px-5 py-4 border-b border-neutral-100 flex items-center justify-between gap-3">
                 <div class="min-w-0">
                     <h2 class="text-lg font-bold text-neutral-900">예산 계획</h2>
-                    <p x-show="planned && specActions.length" class="mt-0.5 text-sm font-black text-emerald-700 break-keep"
+                    <p x-show="planned && specActions.length" class="mt-0.5 text-sm font-bold text-emerald-700 break-keep"
                        x-text="'추천 ' + specActions.length + '개 · 기대 비용 ' + formatMeso(specUpPlan(specActions).cost) + ' · 최종뎀 약 +' + specUpPlan(specActions).final_damage.toFixed(2) + '%'"></p>
-                    <p x-show="planned && specActions.length" class="mt-1.5 text-xs font-bold text-slate-700">
+                    <p x-show="planned && specActions.length" class="mt-1.5 text-xs font-bold text-neutral-700">
                         <span class="inline-block w-3 h-3 rounded-sm bg-blue-200 border border-blue-400 align-middle"></span> 강화
                         <span class="inline-block ml-2 w-3 h-3 rounded-sm bg-green-200 border border-green-400 align-middle"></span> 교체</p>
                 </div>
@@ -240,36 +240,36 @@
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
-            <div class="px-5 py-3 border-b border-slate-100 bg-slate-50">
-                <label class="flex items-center gap-2 text-base font-black text-slate-800">
+            <div class="px-5 py-3 border-b border-neutral-100 bg-neutral-50">
+                <label class="flex items-center gap-2 text-base font-bold text-neutral-800">
                     <span>보유 메소</span>
                     <!-- 창이 열리면 바로 입력할 수 있게 초점을 여기로 옮깁니다 (data-autofocus, app.js modalChanged) -->
                     <input type="text" inputmode="decimal" autocomplete="off" placeholder="예: 300" :value="specUpBudget" data-autofocus
                            @input.debounce.300ms="specUpBudget = cleanPriceInput($event)" @keydown.enter="$el.blur()"
-                           class="w-28 h-10 px-3 py-2 text-base text-right font-black text-slate-800 tabular-nums bg-white border rounded-md border-neutral-300 placeholder:font-medium placeholder:text-neutral-500 focus:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-400">
+                           class="w-28 h-10 px-3 py-2 text-base text-right font-bold text-neutral-800 tabular-nums bg-white border rounded-md border-neutral-300 placeholder:font-medium placeholder:text-neutral-500 focus:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-400">
                     <span>억</span>
                     <button type="button" x-show="specUpBudget" @click="specUpBudget = ''"
                             class="ml-auto px-3 py-2 text-xs font-bold tracking-wide rounded-md bg-rose-50 text-rose-600 transition-colors duration-100 hover:text-rose-700 hover:bg-rose-100 focus:ring-2 focus:ring-offset-2 focus:ring-rose-100 focus:outline-none">✕ 지우기</button>
                 </label>
                 <!-- 모바일은 창이 좁아 안내 문구를 빼고 목록 자리를 넓힙니다 -->
-                <p class="hidden md:block mt-2 text-xs font-bold text-slate-600 leading-relaxed break-keep">효율이 높은 순서로, 이 메소 안에서 할 수 있는 강화·교체만 담습니다. 비우면 전체 추천으로 돌아갑니다.</p>
+                <p class="hidden md:block mt-2 text-xs font-bold text-neutral-600 leading-relaxed break-keep">효율이 높은 순서로, 이 메소 안에서 할 수 있는 강화·교체만 담습니다. 비우면 전체 추천으로 돌아갑니다.</p>
             </div>
-            <p x-show="planned && !specActions.length" class="px-5 py-6 text-sm font-black text-slate-700 break-keep">이 메소 안에서 할 수 있는 추천이 없습니다.</p>
-            <ul class="overflow-y-auto overscroll-contain divide-y divide-slate-100">
+            <p x-show="planned && !specActions.length" class="px-5 py-6 text-sm font-bold text-neutral-700 break-keep">이 메소 안에서 할 수 있는 추천이 없습니다.</p>
+            <ul class="overflow-y-auto overscroll-contain divide-y divide-neutral-100">
                 <template x-for="(row, index) in (planOpen && planned ? specUpPlanRows(specActions) : [])" :key="index">
                     <!-- 배경: 강화는 옅은 파랑, 교체는 옅은 초록 (카드의 축 배지 색과 같은 구분) -->
                     <li class="flex items-center gap-3 px-5 py-2.5" :class="row.replace ? 'bg-green-50' : 'bg-blue-50'">
-                        <div class="p-0.5 rounded-lg border border-slate-200 bg-white shrink-0">
+                        <div class="p-0.5 rounded-lg border border-neutral-200 bg-white shrink-0">
                             <img :src="row.icon" class="w-8 h-8 object-contain" alt="">
                         </div>
                         <div class="min-w-0">
-                            <p class="text-sm font-black text-slate-800 leading-tight break-keep" x-text="row.name"></p>
-                            <p class="mt-0.5 text-[13px] font-bold text-slate-600 leading-snug break-keep" x-text="row.text"></p>
+                            <p class="text-sm font-bold text-neutral-800 leading-tight break-keep" x-text="row.name"></p>
+                            <p class="mt-0.5 text-[13px] font-bold text-neutral-600 leading-snug break-keep" x-text="row.text"></p>
                         </div>
                     </li>
                 </template>
             </ul>
-            <div class="px-5 py-3 border-t border-slate-100 space-y-2">
+            <div class="px-5 py-3 border-t border-neutral-100 space-y-2">
                 <!-- 목록 전체를 이미지 한 장으로 저장 (화면에 안 보이는 아래쪽 줄까지, app.js specUpPlanCanvas) -->
                 <button type="button" x-show="planned && specActions.length" :disabled="planSaving" @click="saveSpecUpPlanImage(specActions)"
                         class="inline-flex items-center justify-center w-full px-4 py-2.5 text-sm font-bold tracking-wide text-emerald-700 transition-colors duration-200 bg-white border border-emerald-600 rounded-md hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-200 disabled:opacity-60"

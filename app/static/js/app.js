@@ -66,7 +66,7 @@ const CARD_CLASS = {
     legendary: 'border-[3px] border-green-500 shadow-[0_0_10px_rgba(34,197,94,0.2)] bg-green-50/30',
     unique: 'border-[3px] border-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.2)] bg-yellow-50/30',
     epic: 'border-[3px] border-purple-500 shadow-[0_0_10px_rgba(168,85,247,0.2)] bg-purple-50/30',
-    none: 'border border-slate-200 bg-slate-50',
+    none: 'border border-neutral-200 bg-neutral-50',
 };
 document.addEventListener('alpine:init', () => {
     Alpine.data('meculatorApp', () => ({
@@ -1135,7 +1135,7 @@ document.addEventListener('alpine:init', () => {
         unrecognizedBadgeClass(reason) {
             return reason === 'unsupported'
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
-                : 'bg-slate-700/60 text-slate-400 border border-slate-600';
+                : 'bg-neutral-700/60 text-neutral-400 border border-neutral-600';
         }
     }));
 });
