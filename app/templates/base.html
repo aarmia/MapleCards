@@ -16,6 +16,12 @@
 
     <!-- Tailwind·Alpine 은 버전을 고정해 직접 서빙합니다 (둘 다 MIT). 올릴 때는 app/static/vendor 의 파일을 새 버전으로 바꾸고 이 두 줄의 이름을 고칩니다.
          shortcut: Tailwind 는 브라우저에서 CSS 를 만드는 개발용 빌드 그대로입니다. 첫 화면이 느리다는 측정이 나오면 CLI 로 CSS 를 미리 만들어 바꿉니다. -->
+    <!-- 글꼴: Pretendard (SIL OFL 1.1, github.com/orioncactus/pretendard). 굵기가 모두 든 가변 글꼴이고, 화면에 나온 글자가 속한 조각만 받습니다.
+         버전을 고정하고 integrity 로 내용이 바뀌지 않았는지 확인합니다. 올릴 때는 주소의 버전과 해시를 함께 바꿉니다
+         (해시: curl -s <주소> | openssl dgst -sha384 -binary | openssl base64 -A). 압축본(.min.css)은 jsDelivr 가 그때그때 만들어 해시를 쓸 수 없습니다. -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="stylesheet" crossorigin="anonymous" integrity="sha384-2nNKoOPayicGa+aRguOQuiZP+RqQ4G3jalfDeOgftkKD7zBM2gJXTwcFqCZltdv0"
+          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
     <script src="/static/vendor/tailwind-3.4.17.js"></script>
     <script>window.MECULATOR_GRADES = {{ grades_json|safe }};</script>
     <script>window.MECULATOR_PRICING = {{ pricing_json|safe }};</script>
@@ -49,26 +55,16 @@
         }
     </style>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Anton&family=Orbitron:wght@900&family=Cinzel:wght@900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Anton&display=swap');  /* 랭크 이름(.font-rank-impact) */
         [x-cloak] { display: none !important; }
         .medical-grid { background-image: radial-gradient(#e5e7eb 1px, transparent 1px); background-size: 20px 20px; }
-        body { font-family: 'Noto Sans KR', sans-serif; letter-spacing: -0.025em; }
-
-        .font-rank-cyber {
-        font-family: 'Orbitron', sans-serif;
-        letter-spacing: 0.05em;
-        font-style: italic; /* 약간 기울이면 더 세련되어 보입니다 */
-        }
+        /* 글꼴을 못 받으면 기기 기본 글꼴로 보입니다 (Pretendard 안내의 대체 순서) */
+        body { font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif; letter-spacing: -0.025em; }
 
         .font-rank-impact {
         font-family: 'Anton', sans-serif;
         letter-spacing: 0.02em;
         text-transform: uppercase;
-        }
-
-        .font-rank-classic {
-        font-family: 'Cinzel', serif;
-        letter-spacing: 0.15em;
         }
 
         @keyframes rainbow-flow {
@@ -138,7 +134,7 @@
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
     </style>
 </head>
-<body class="bg-neutral-50 medical-grid min-h-screen font-sans text-neutral-900 pb-20">
+<body class="bg-neutral-50 medical-grid min-h-screen text-neutral-900 pb-20">
     <div x-data="meculatorApp"
          class="max-w-3xl mx-auto py-12 px-4 transition-all duration-500"
          :class="report ? 'max-w-5xl' : 'max-w-3xl'">

@@ -399,6 +399,14 @@ document.addEventListener('alpine:init', () => {
             const W = 720, pad = 32, icon = 52, gap = 16, textX = pad + icon + gap, textW = W - textX - pad;
             const family = getComputedStyle(document.body).fontFamily || 'sans-serif';
             const font = (weight, size) => `${weight} ${size}px ${family}`;
+            const who = [this.report?.character, this.report?.class, this.report?.level ? 'Lv.' + this.report.level : ''].filter(Boolean).join(' · ');
+            const summaryText = '보유 메소 ' + this.formatMeso(budget) + ' · 추천 ' + actions.length + '개 · 기대 비용 ' + this.formatMeso(plan.cost) + ' · 최종뎀 약 +' + plan.final_damage.toFixed(2) + '%';
+            const today = new Date(), two = n => String(n).padStart(2, '0');
+            const footer = 'MECULATOR · ' + today.getFullYear() + '.' + two(today.getMonth() + 1) + '.' + two(today.getDate())
+                + ' · 기대 비용은 평균값이며 실제와 다를 수 있습니다';
+            // 글꼴(Pretendard)은 글자 조각별로 받습니다. 캔버스는 아직 안 받은 글자를 기기 기본 글꼴로 그리므로,
+            // 폭을 재거나 그리기 전에 이 그림에 쓸 글자의 조각을 받아 둡니다. 못 받아도 기본 글꼴로 그대로 저장됩니다
+            await document.fonts?.load(font(700, 19), ['예산 계획 강화 교체', who, summaryText, footer, ...rows.flatMap(row => [row.name, row.text])].join(' ')).catch(() => {});
             const measure = document.createElement('canvas').getContext('2d');
             // 띄어쓰기에서 줄을 바꾸고, 한 단어가 칸보다 길 때만 글자 단위로 자릅니다
             const wrap = (text, style, width) => {
@@ -423,9 +431,8 @@ document.addEventListener('alpine:init', () => {
                 const name = wrap(row.name, nameFont, textW), text = wrap(row.text, textFont, textW);
                 return { ...row, name, text, height: Math.max(icon, name.length * nameLine + 4 + text.length * textLine) + rowPad * 2 };
             });
-            const who = [this.report?.character, this.report?.class, this.report?.level ? 'Lv.' + this.report.level : ''].filter(Boolean).join(' · ');
             const summaryFont = font(900, 21);
-            const summary = wrap('보유 메소 ' + this.formatMeso(budget) + ' · 추천 ' + actions.length + '개 · 기대 비용 ' + this.formatMeso(plan.cost) + ' · 최종뎀 약 +' + plan.final_damage.toFixed(2) + '%', summaryFont, W - pad * 2);
+            const summary = wrap(summaryText, summaryFont, W - pad * 2);
             const headerH = pad + 40 + 30 + 14 + summary.length * 30 + 12 + 26 + 20, footerH = 64;
             const H = headerH + laid.reduce((sum, row) => sum + row.height, 0) + footerH;
 
@@ -490,9 +497,7 @@ document.addEventListener('alpine:init', () => {
             });
             ctx.fillStyle = '#e2e8f0';
             ctx.fillRect(0, y, W, 1);
-            const today = new Date(), two = n => String(n).padStart(2, '0');
-            draw('MECULATOR · ' + today.getFullYear() + '.' + two(today.getMonth() + 1) + '.' + two(today.getDate())
-                + ' · 기대 비용은 평균값이며 실제와 다를 수 있습니다', pad, y + 22, font(700, 16), '#94a3b8');
+            draw(footer, pad, y + 22, font(700, 16), '#94a3b8');
             return canvas;
         },
 
