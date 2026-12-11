@@ -235,9 +235,17 @@
                         <span class="inline-block w-3 h-3 rounded-sm bg-blue-200 border border-blue-400 align-middle"></span> 강화
                         <span class="inline-block ml-2 w-3 h-3 rounded-sm bg-green-200 border border-green-400 align-middle"></span> 교체</p>
                 </div>
-                <button type="button" @click="planOpen = false" aria-label="닫기" class="ui-close">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
+                <div class="flex flex-col items-center gap-1.5 shrink-0">
+                    <button type="button" @click="planOpen = false" aria-label="닫기" class="ui-close">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                    <!-- 목록 전체를 이미지 한 장으로 저장 (화면에 안 보이는 아래쪽 줄까지, app.js specUpPlanCanvas). 만드는 동안은 흐려지고 깜빡입니다 -->
+                    <button type="button" x-show="planned && specActions.length" :disabled="planSaving" @click="saveSpecUpPlanImage(specActions)"
+                            :aria-label="planSaving ? '이미지 만드는 중' : '이미지로 저장 (목록 전체)'" title="이미지로 저장 (목록 전체)"
+                            class="ui-btn ui-btn-outline-success w-10 h-10" :class="planSaving && 'animate-pulse'">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    </button>
+                </div>
             </div>
             <div class="px-5 py-3 border-b border-neutral-100 bg-neutral-50">
                 <label class="flex items-center gap-2 text-base font-bold text-neutral-800">
@@ -269,10 +277,6 @@
                 </template>
             </ul>
             <div class="px-5 py-3 border-t border-neutral-100 space-y-2">
-                <!-- 목록 전체를 이미지 한 장으로 저장 (화면에 안 보이는 아래쪽 줄까지, app.js specUpPlanCanvas) -->
-                <button type="button" x-show="planned && specActions.length" :disabled="planSaving" @click="saveSpecUpPlanImage(specActions)"
-                        class="ui-btn ui-btn-outline-success w-full px-4 py-2.5"
-                        x-text="planSaving ? '이미지 만드는 중…' : '📷 이미지로 저장 (목록 전체)'"></button>
                 <p x-show="planSaveError" class="text-xs font-bold text-rose-600 break-keep" x-text="planSaveError"></p>
                 <button type="button" @click="planOpen = false"
                         class="ui-btn ui-btn-dark w-full px-4 py-2.5"
