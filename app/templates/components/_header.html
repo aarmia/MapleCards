@@ -10,10 +10,12 @@
     </div>
 
     <div class="w-full" :class="report ? 'md:w-[36rem]' : ''">
-        <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 flex gap-2 transition-layout" :class="report ? 'w-full shadow-none border-b-2 rounded-none bg-transparent border-slate-300' : 'w-full'">
-            <input x-model="nickname" @keyup.enter="fetchReport()" type="text" maxlength="12" aria-label="캐릭터 닉네임" placeholder="캐릭터 닉네임 입력" class="flex-1 min-w-0 border-none bg-slate-100/50 rounded-xl px-4 py-2 outline-none transition-all font-medium" :class="report ? 'text-base bg-white' : 'text-lg'">
+        <!-- 검색창·검진 버튼·즐겨찾기 칩은 Pines UI(MIT, © DevDojo)의 text-input · button · badge 모양입니다.
+             글자는 Pines 의 text-sm 대신 text-base: 16px 보다 작으면 iOS 가 입력할 때 화면을 확대합니다 -->
+        <div class="flex w-full gap-2">
+            <input x-model="nickname" @keyup.enter="fetchReport()" type="text" maxlength="12" aria-label="캐릭터 닉네임" placeholder="캐릭터 닉네임 입력" class="flex-1 min-w-0 px-3 py-2 text-base bg-white border rounded-md border-neutral-300 placeholder:text-neutral-500 focus:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-400" :class="report ? 'h-10' : 'h-12'">
             <!-- 입력칸이 기본 폭 아래로 줄지 않으면 버튼이 상자 밖으로 밀리고 두 줄이 되므로, 입력칸은 min-w-0 · 버튼은 줄지 않게 -->
-            <button @click="fetchReport()" class="shrink-0 whitespace-nowrap bg-blue-600 text-white px-4 md:px-6 py-2 rounded-xl font-bold hover:bg-blue-700 transition-all min-w-[88px] md:min-w-[100px]">
+            <button type="button" @click="fetchReport()" class="shrink-0 whitespace-nowrap inline-flex items-center justify-center px-4 md:px-6 text-sm font-bold tracking-wide text-white transition-colors duration-200 bg-blue-600 rounded-md hover:bg-blue-700 focus:ring-2 focus:ring-offset-2 focus:ring-blue-700 focus:outline-none min-w-[88px] md:min-w-[100px]">
                 <span x-show="!loading" x-text="report ? '재검진' : '검진 시작'"></span>
                 <span x-show="loading" class="animate-spin inline-block">⏳</span>
             </button>
@@ -23,7 +25,7 @@
              비어 있어도 한 줄 높이를 잡아 두고 검색창을 위쪽에 맞춰서(md:items-start), 추가해도 검색창이 움직이지 않습니다 -->
         <div class="mt-2 min-h-[30px] flex flex-wrap items-center gap-1.5" :class="report ? '' : 'justify-center'">
             <template x-for="name in favorites" :key="name">
-                <span class="inline-flex items-center rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-700">
+                <span class="inline-flex items-center rounded-full border border-neutral-300 bg-white text-xs font-semibold text-neutral-700">
                     <button type="button" @click="nickname = name; fetchReport()" class="pl-3 pr-1 py-1.5 hover:text-blue-600" x-text="name"></button>
                     <button type="button" @click="toggleFavorite(name)" :aria-label="name + ' 즐겨찾기 삭제'" class="pl-1 pr-2.5 py-1.5 text-slate-400 hover:text-rose-500">✕</button>
                 </span>
