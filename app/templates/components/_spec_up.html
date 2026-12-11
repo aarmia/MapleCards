@@ -2,22 +2,10 @@
 <!-- 추천 목록은 리포트·시세가 바뀔 때만 한 번 계산해 specActions 에 둡니다 (화면을 그릴 때마다 다시 계산하지 않음) -->
 <!-- planned(예산 계획 여부)도 목록과 같은 순간에 바꿉니다: 따로 읽으면 예산을 넣는 순간 전체 카드를 한 번 그렸다가 줄입니다 -->
 <div class="space-y-3" x-data="{ specActions: [], planned: false }" x-effect="specActions = specUpVisibleActions(); planned = !!specUpBudgetMeso()">
-    <div x-data="{ introMore: false }" class="ui-card p-4 md:p-5">
+    <div class="ui-card p-4 md:p-5">
         <h3 class="font-bold text-neutral-800">스펙업 추천
             <span x-show="window.MECULATOR_PRICING?.as_of" class="ml-1 text-xs font-medium text-neutral-500"
                   x-text="'시세 기준 ' + window.MECULATOR_PRICING?.as_of"></span></h3>
-        <p class="mt-1 text-xs text-neutral-500 leading-relaxed break-keep">
-            스타포스·잠재능력·에디셔널·추가옵션·시드링·소울 증폭·어센틱심볼 강화마다 <span class="font-bold text-neutral-700">기대 비용 100억 메소당 최종뎀 증가율</span>을 추정해 높은 순으로 보여줍니다.
-            <!-- 모바일은 첫 문장만 두고 나머지는 '자세히'로 펼칩니다 -->
-            <button type="button" @click="introMore = !introMore" :aria-expanded="introMore"
-                    class="ui-focus md:hidden font-bold text-neutral-600 underline underline-offset-2" x-text="introMore ? '접기' : '자세히'"></button>
-            <span :class="introMore ? '' : 'hidden md:inline'">
-            주스탯% 환산 증가량도 함께 표시합니다.
-            스타포스는 샤타 이벤트(15~16 미포함) 기준이고, 노작 시세는 직접 바꿀 수 있습니다.
-            스타포스는 앞서 추천한 목표를 달성했다고 가정해 다음 단계의 효율을 비교합니다. 같은 아이템의 연속 추천은 마지막 목표까지 합쳐 표시합니다.
-            잠재·추가옵션은 넥슨 공식 확률의 기대값이라 실제 비용은 운에 따라 크게 달라질 수 있습니다.
-            </span>
-        </p>
         <p class="mt-3 text-xs font-medium text-amber-800 bg-amber-50 rounded-lg p-3 leading-relaxed break-keep">
             최종뎀은 고정 프리셋의 강화 전후 비교에 따른 추정치이며 실제 DPS·전투력 상승을 보장하지 않습니다.
             기대 비용은 평균값입니다.
@@ -36,7 +24,17 @@
         </div>
         <p x-show="planned && specActions.length" class="mt-1 text-xs font-medium text-neutral-500 break-keep">
             기대 비용은 평균이라 스타포스·잠재·추가옵션은 실제로 더 들 수 있습니다. 최종뎀 합계는 추천별 증가율을 곱한 근사입니다.</p>
+        <!-- 설명 두 가지는 접어 두고, 누르면 펼칩니다 -->
         <details class="mt-3 text-xs text-neutral-600">
+            <summary class="cursor-pointer font-bold py-1">추천 순서와 계산 방식 설명</summary>
+            <ul class="mt-2 list-disc pl-5 space-y-2 leading-relaxed break-keep">
+                <li>스타포스·잠재능력·에디셔널·추가옵션·시드링·소울 증폭·어센틱심볼 강화마다 <span class="font-bold text-neutral-700">기대 비용 100억 메소당 최종뎀 증가율</span>을 추정해 높은 순으로 보여줍니다. 주스탯% 환산 증가량도 함께 표시합니다.</li>
+                <li>스타포스는 샤타 이벤트(15~16 미포함) 기준이고, 노작 시세는 직접 바꿀 수 있습니다.</li>
+                <li>스타포스는 앞서 추천한 목표를 달성했다고 가정해 다음 단계의 효율을 비교합니다. 같은 아이템의 연속 추천은 마지막 목표까지 합쳐 표시합니다.</li>
+                <li>잠재·추가옵션은 넥슨 공식 확률의 기대값이라 실제 비용은 운에 따라 크게 달라질 수 있습니다.</li>
+            </ul>
+        </details>
+        <details class="mt-1 text-xs text-neutral-600">
             <summary class="cursor-pointer font-bold py-1">계산 가정과 지원 한계 확인</summary>
             <ul class="mt-2 list-disc pl-5 space-y-2 leading-relaxed break-keep">
                 <template x-for="(assumption, i) in (report?.spec_up?.assumptions || [])" :key="i">
