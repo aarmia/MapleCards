@@ -1,7 +1,7 @@
 <!-- 판정: 랭크 이름과 장비 달성률. 요약 카드(_summary.html) 안에 들어갑니다.
      랭크마다 다른 색과 움직임은 게임의 등급을 나타내는 것이라 그대로 둡니다 -->
 <template x-if="report?.overall">
-    <div class="p-3 md:p-5 rounded-lg shadow-sm animate-fade-in relative overflow-hidden"
+    <div class="p-2.5 md:p-5 rounded-lg shadow-sm animate-fade-in relative overflow-hidden"
          :class="{
             /* 흐르는 금빛·빛 쓸림·숨 쉬는 번짐은 base.html 의 .rank-absolute */
             'rank-absolute text-white border-4 border-yellow-200/80': report.overall.rank === 'ABSOLUTE',
@@ -19,21 +19,22 @@
          }">
 
         <!-- 어느 화면이든 랭크 왼쪽 · 달성률 오른쪽. 폰은 같은 배치에서 크기만 줄입니다 -->
-        <div class="relative z-10 flex items-center justify-between gap-2 md:gap-6">
-            <div class="min-w-0 md:shrink-0 px-2.5 md:px-6 py-1 rounded-md backdrop-blur-md shadow-inner flex items-center justify-center border border-white/20"
+        <div class="relative z-10 flex items-center justify-between gap-1.5 md:gap-4 lg:gap-6">
+            <div class="min-w-0 lg:shrink-0 px-2 md:px-6 py-1 rounded-md backdrop-blur-md shadow-inner flex items-center justify-center border border-white/20"
                  :class="{
                     'bg-black/20': report.overall.rank !== 'EPIC' && report.overall.rank !== 'ABSOLUTE',
                     'bg-black/40': report.overall.rank === 'ABSOLUTE',   /* 금빛이 밝아지는 순간에도 글자가 읽히게 */
                     'bg-neutral-700/50': report.overall.rank === 'EPIC'
                  }">
-                <!-- 긴 랭크 이름(DESTINY CHALLENGER)은 한 줄에 들어가게 글자를 줄입니다. 폰은 화면 폭에 맞춰 글자가 줄고(clamp),
-                     그래도 안 들어가는 아주 좁은 화면(340px 아래)에서만 두 줄이 됩니다 -->
-                <h2 class="font-rank-impact uppercase drop-shadow-lg leading-none pt-1 text-center md:whitespace-nowrap"
-                    :class="[(report.overall.rank || '').length > 12 ? 'text-[length:clamp(0.8rem,4.2vw,1.125rem)] md:text-3xl lg:text-4xl' : 'text-[length:clamp(1.375rem,7.5vw,1.875rem)] md:text-5xl', report.overall.rank === 'DESTINY+' ? 'rank-glow-destiny' : '', report.overall.rank === 'ABSOLUTE' ? 'rank-glow-absolute text-amber-50' : '']"
+                <!-- 랭크 이름 크기: 폰(360~767px)은 달성률 칸을 뺀 자리에 들어가게 화면 폭에 맞춰 줄입니다.
+                     calc 의 297px 는 카드·판 여백과 달성률 칸(100.00% 기준) 폭의 합, 3.75 는 가장 넓은 짧은 이름(ABSOLUTE)의 글자 크기당 폭입니다.
+                     긴 이름(DESTINY CHALLENGER)은 글자를 줄이고, 폰에서 자리가 모자라면 두 줄이 됩니다 -->
+                <h2 class="font-rank-impact uppercase drop-shadow-lg leading-none pt-1 text-center lg:whitespace-nowrap"
+                    :class="[(report.overall.rank || '').length > 12 ? 'text-sm max-md:min-[360px]:text-[1rem] md:text-3xl lg:text-4xl' : 'text-[length:clamp(1.375rem,7.5vw,1.875rem)] max-md:min-[360px]:text-[length:clamp(1rem,calc((100vw_-_297px)_/_3.75),1.875rem)] md:text-5xl', report.overall.rank === 'DESTINY+' ? 'rank-glow-destiny' : '', report.overall.rank === 'ABSOLUTE' ? 'rank-glow-absolute text-amber-50' : '']"
                     x-text="report.overall.rank || '-'"></h2>
             </div>
 
-            <div class="shrink-0 lg:w-72 px-3 py-2 md:px-4 md:py-3 rounded-md backdrop-blur-md shadow-inner"
+            <div class="shrink-0 lg:w-72 px-2.5 py-2 md:px-4 md:py-3 rounded-md backdrop-blur-md shadow-inner"
                   :class="{
                     'bg-amber-950/60 text-amber-50 border border-yellow-200/70': report.overall.rank === 'ABSOLUTE',
                     'bg-fuchsia-950/50 text-fuchsia-50 border border-fuchsia-200/60': report.overall.rank === 'DESTINY+',
@@ -45,8 +46,8 @@
                     'bg-orange-950/40 text-orange-100 border border-orange-300/40': report.overall.rank === 'GENESIS CHALLENGER',
                     'bg-neutral-700/50 text-neutral-100 border border-neutral-500': report.overall.rank === 'EPIC'
                   }">
-                <!-- 자리가 넉넉한 화면(lg)은 라벨 옆에 숫자, 그보다 좁으면 라벨 아래에 숫자 -->
-                <div class="flex flex-col items-end gap-1 lg:flex-row lg:items-baseline lg:justify-between lg:gap-4">
+                <!-- 라벨 옆에 숫자: 넓은 화면(lg)과, 숫자가 작아지는 폰(360~767px). 그 사이(md)와 아주 좁은 폰은 자리가 없어 라벨 아래에 숫자 -->
+                <div class="flex flex-col items-end gap-1 max-md:min-[360px]:flex-row max-md:min-[360px]:items-baseline max-md:min-[360px]:gap-1.5 lg:flex-row lg:items-baseline lg:justify-between lg:gap-4">
                     <span class="text-xs font-medium">장비 달성률</span>
                     <span class="text-xl md:text-3xl font-bold tabular-nums tracking-tight leading-none"><span x-text="Number(report.overall.achievement || 0).toFixed(2)"></span><span class="text-sm md:text-xl">%</span></span>
                 </div>
