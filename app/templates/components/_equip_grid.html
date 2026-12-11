@@ -3,24 +3,24 @@
 <template x-if="getSlotItem({{ slot }})">
     <div @click="openItemDetail(getSlotItem({{ slot }}))" @keydown.enter.prevent="openItemDetail(getSlotItem({{ slot }}))"
          role="button" tabindex="0" :title="getSlotItem({{ slot }}).name" :aria-label="getSlotItem({{ slot }}).part + ' ' + getSlotItem({{ slot }}).name"
-         class="aspect-square flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-400 {{ 'rounded-xl p-1' if mobile else 'rounded-xl md:rounded-2xl p-1 md:p-1.5 hover:scale-105' }}"
-         :class="getSlotItem({{ slot }}).graded ? getBorderColor(getSlotItem({{ slot }}).score_ratio) : 'border border-slate-200 bg-slate-50'">
+         class="aspect-square flex flex-col items-center justify-center cursor-pointer transition-transform active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-400 {{ 'rounded-md p-1' if mobile else 'rounded-md md:rounded-lg p-1 md:p-1.5 hover:scale-105' }}"
+         :class="getSlotItem({{ slot }}).graded ? getBorderColor(getSlotItem({{ slot }}).score_ratio) : 'border border-neutral-200 bg-neutral-50'">
         <img :src="getSlotItem({{ slot }}).shape_icon || getSlotItem({{ slot }}).icon" class="{{ 'w-8 h-8' if mobile else 'w-7 h-7 md:w-11 md:h-11' }} object-contain drop-shadow-sm" alt="">
-        <span x-show="getSlotItem({{ slot }}).scored" class="mt-1 {{ 'text-[12px]' if mobile else 'text-[10px]' }} font-black text-slate-600 leading-none tabular-nums" x-text="Math.round(getSlotItem({{ slot }}).total_score)"></span>
+        <span x-show="getSlotItem({{ slot }}).scored" class="mt-1 text-xs font-bold text-neutral-600 leading-none tabular-nums" x-text="Math.round(getSlotItem({{ slot }}).total_score)"></span>
     </div>
 </template>
 <template x-if="!getSlotItem({{ slot }})">
-    <div class="aspect-square rounded-xl {{ '' if mobile else 'md:rounded-2xl' }} border border-dashed border-slate-200 bg-slate-50/60 flex items-center justify-center">
-        <span class="{{ 'text-[10px]' if mobile else 'text-[9px]' }} font-bold text-slate-300 text-center leading-tight px-1 break-keep" x-text="{{ slot }}"></span>
+    <div class="aspect-square rounded-md {{ '' if mobile else 'md:rounded-lg' }} border border-dashed border-neutral-200 bg-neutral-50/60 flex items-center justify-center">
+        <span class="text-xs font-medium text-neutral-400 text-center leading-tight px-1 break-keep" x-text="{{ slot }}"></span>
     </div>
 </template>
 {% endmacro %}
 
-<div class="bg-white rounded-3xl border border-slate-200 p-3 md:p-6 shadow-sm animate-fade-in">
+<div class="ui-card p-3 md:p-6 animate-fade-in">
     <div class="flex items-start justify-between gap-3 mb-3 md:mb-4 px-1 md:px-0">
         <div class="min-w-0">
-            <h3 class="font-black text-slate-800">장비창</h3>
-            <p class="text-[11px] text-slate-500 break-keep">숫자는 주스탯 %p 환산 점수, 테두리 색은 만점 대비 달성률입니다. 아이콘을 누르면 환산 근거가 열립니다.</p>
+            <h3 class="font-bold text-neutral-800">장비창</h3>
+            <p class="text-xs text-neutral-500 break-keep">숫자는 주스탯 %p 환산 점수, 테두리 색은 만점 대비 달성률입니다. 아이콘을 누르면 환산 근거가 열립니다.</p>
         </div>
         <span class="text-xs font-bold text-blue-600 whitespace-nowrap" x-text="(report?.results?.length || 0) + '개'"></span>
     </div>
@@ -29,7 +29,7 @@
     <div class="md:hidden space-y-4">
         <template x-for="group in mobileEquipGroups()" :key="group.title">
             <section>
-                <h4 class="text-[11px] font-black text-slate-500 mb-1.5 px-1" x-text="group.title"></h4>
+                <h4 class="text-xs font-bold text-neutral-500 mb-1.5 px-1" x-text="group.title"></h4>
                 <div class="grid grid-cols-5 gap-1.5">
                     <template x-for="slot in group.slots" :key="slot">
                         <div class="min-w-0">{{ equip_cell("slot", mobile=True) }}</div>
@@ -44,9 +44,9 @@
         <template x-for="cell in equipCells()" :key="cell.slot">
             <div :style="cell.style" class="min-w-0">
                 <template x-if="cell.slot === 'char'">
-                    <div class="h-full rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center min-h-[200px] md:min-h-[320px] overflow-visible">
+                    <div class="h-full rounded-lg border border-neutral-200 bg-neutral-50 flex items-center justify-center min-h-[200px] md:min-h-[320px] overflow-visible">
                         <img x-show="report?.character_image" :src="report?.character_image || ''" class="w-20 h-20 object-contain scale-[3] md:scale-[5] drop-shadow-[0_10px_15px_rgba(0,0,0,0.15)]" alt="">
-                        <span x-show="!report?.character_image" class="text-[10px] font-bold text-slate-300">NO IMAGE</span>
+                        <span x-show="!report?.character_image" class="text-xs font-medium text-neutral-400">이미지 없음</span>
                     </div>
                 </template>
                 <template x-if="cell.slot !== 'char' && (getSlotItem(cell.slot) || cell.slot !== '예비 특수 반지')">

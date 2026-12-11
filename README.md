@@ -50,6 +50,8 @@
 - **CSS Framework**: Tailwind CSS (Medical Grid UI)
 - **JS Framework**: Alpine.js (Reactive Data Binding)
 - **Design Concept**: Clean White & Blue (Medical Report Style)
+- **Design System**: [Pines UI](https://github.com/thedevdojo/pines)(MIT, © DevDojo) 요소의 모양을 가져와 `app/templates/base.html` 의 `.ui-*` 클래스 한 곳에 모아 씁니다. 버튼·입력칸·카드·탭·창의 모양은 거기만 고치면 됩니다
+- **Font**: [Pretendard](https://github.com/orioncactus/pretendard)(SIL OFL 1.1) 가변 글꼴. jsDelivr 에서 버전을 고정해 받고 `integrity` 해시로 내용을 확인합니다. 랭크 이름만 Anton(Google Fonts)
 
 ### API
 - **Nexon Open API**: 캐릭터 정보 및 장비 데이터 수집
@@ -114,8 +116,8 @@ app/
     ├── index.html          # 메인 진단 페이지
     └── components/         # 구성 요소
         ├── _header.html        # 검색창, 즐겨찾기, 로딩 단계, 오류 메시지
-        ├── _summary.html       # 캐릭터 요약, 전투력
-        ├── _overall_review.html
+        ├── _summary.html       # 진단서 머리: 캐릭터, 랭크 판, 전투력 · 지수
+        ├── _overall_review.html # 랭크 판 (_summary.html 안에 들어감)
         ├── _equip_grid.html    # 장비 칸 (인게임 장비창 배치)
         ├── _spec_up.html       # 스펙업 추천 탭, 예산 플랜
         ├── _modals.html        # 아이템 상세, 도움말 모달
