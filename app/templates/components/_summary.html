@@ -1,5 +1,5 @@
 <!-- 진단서 머리: 누구의 결과인지(이름 · 직업 · 레벨 · 검진일) → 판정(랭크 · 달성률, _overall_review.html) → 수치(전투력 · 지수) 순서로 한 카드에 담습니다.
-     글자 크기는 12 · 14 · 20 · 30px, 굵기는 라벨 500 · 이름과 숫자 700 만 씁니다. 색은 랭크 판에만 쓰고 숫자는 검정입니다 -->
+     글자 크기는 12 · 14 · 20 · 30px, 굵기는 라벨 500 · 이름과 숫자 700 만 씁니다. 전투력은 빨강, 메큘레이터 지수는 파랑입니다 -->
 <div class="ui-card mb-4 md:mb-6 flex">
     <!-- 큰 캐릭터 그림은 데스크톱만. 모바일은 이름 옆 썸네일로 대신합니다 -->
     <div class="hidden md:flex w-[20%] shrink-0 items-center justify-center p-4 bg-neutral-50 border-r border-neutral-100 rounded-l-lg overflow-hidden min-h-[220px]">
@@ -14,7 +14,7 @@
             <div class="min-w-0 flex-1">
                 <p class="text-xs font-medium text-neutral-500">장비 진단서 · <span class="tabular-nums" x-text="getTodayDate()"></span></p>
                 <h1 class="text-xl font-bold text-neutral-900 leading-tight truncate" x-text="report?.character || ''"></h1>
-                <p class="text-sm font-medium text-neutral-500 truncate" x-text="report ? report.class + ' · Lv. ' + report.level : ''"></p>
+                <p class="text-sm font-bold text-neutral-500 truncate" x-text="report ? report.class + ' · Lv. ' + report.level : ''"></p>
             </div>
             <!-- 즐겨찾기: 닉네임만 이 브라우저에 저장합니다 (app.js toggleFavorite). 폰은 자리가 좁아 별만 보입니다 -->
             <button type="button" x-show="report" @click="toggleFavorite(report?.character)" :aria-pressed="favorites.includes(report?.character)" aria-label="즐겨찾기"
@@ -30,9 +30,9 @@
         <!-- 폰은 전투력 칸을 더 넓게: 10억대 전투력(13자)이 한 줄에 들어가야 합니다 -->
         <dl class="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:grid-cols-2">
             <div class="min-w-0 pr-4 md:pr-6">
-                <dt class="text-xs font-medium text-neutral-500">현재 전투력 · 넥슨 API</dt>
+                <dt class="text-xs font-medium text-red-500">현재 전투력 · 넥슨 API</dt>
                 <dd class="mt-1 flex flex-col items-start">
-                    <span class="text-xl md:text-3xl font-bold text-neutral-900 tabular-nums tracking-tight break-all" x-text="report?.combat_power ? Number(report.combat_power).toLocaleString() : 'N/A'"></span>
+                    <span class="text-xl md:text-3xl font-bold text-red-500 tabular-nums tracking-tight break-all" x-text="report?.combat_power ? Number(report.combat_power).toLocaleString() : 'N/A'"></span>
                     <!-- 모바일은 추정·안내 문구를 버튼으로 펼칩니다. 데스크톱은 항상 보입니다 -->
                     <button type="button" x-show="['adjusted', 'unsupported'].includes(report?.combat_power_basis?.status)"
                             @click="showPowerNote = !showPowerNote" :aria-expanded="showPowerNote"
@@ -40,15 +40,15 @@
                         <span aria-hidden="true">ⓘ</span><span x-text="report?.combat_power_basis?.status === 'adjusted' ? '최적 프리셋 추정' : '추정 생략'"></span>
                     </button>
                     <span class="mt-1 text-xs md:text-sm font-medium text-neutral-500 break-keep" :class="showPowerNote ? '' : 'hidden md:inline'">
-                        <span x-show="report?.combat_power_basis?.status === 'adjusted'">최적 프리셋 추정 · <span class="font-bold text-neutral-700 tabular-nums" x-text="Number(report?.combat_power_adjusted).toLocaleString()"></span></span>
+                        <span x-show="report?.combat_power_basis?.status === 'adjusted'">최적 프리셋 추정 · <span class="font-bold text-red-500 tabular-nums" x-text="Number(report?.combat_power_adjusted).toLocaleString()"></span></span>
                         <span x-show="report?.combat_power_basis?.status === 'unsupported'" x-text="'추정 생략 · ' + (report?.combat_power_basis?.reason || '')"></span>
                     </span>
                 </dd>
             </div>
             <div class="min-w-0 pl-4 md:pl-6 border-l border-neutral-100">
                 <!-- 메큘레이터 지수: 같은 기준 캐릭터의 계수로 환산한 장비 점수 합(overall.standard_total). 캐릭터끼리 비교할 수 있는 값이며 단위는 P (내 캐릭터 기준 합계 overall.total 은 표시하지 않음) -->
-                <dt class="text-xs font-medium text-neutral-500">메큘레이터 지수</dt>
-                <dd class="mt-1 text-xl md:text-3xl font-bold text-neutral-900 tabular-nums tracking-tight break-all" x-text="report?.overall ? Number(report.overall.standard_total).toLocaleString() + 'P' : 0"></dd>
+                <dt class="text-xs font-medium text-blue-600">메큘레이터 지수</dt>
+                <dd class="mt-1 text-xl md:text-3xl font-bold text-blue-600 tabular-nums tracking-tight break-all" x-text="report?.overall ? Number(report.overall.standard_total).toLocaleString() + 'P' : 0"></dd>
             </div>
         </dl>
     </div>
