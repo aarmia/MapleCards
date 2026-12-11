@@ -76,6 +76,14 @@ class WeaponConversionTests(unittest.TestCase):
         self.assertAlmostEqual(values["올스탯 +5%"], round(convert_weapon_line("올스탯 +5%", self.context, 280)[0], 2))
         self.assertGreater(values["올스탯 +5%"], values["STR +60"])
 
+    def test_weapon_options_count_sub_stats_and_every_xenon_stat(self):
+        # 무기·보조무기·엠블렘의 기본·주문서·스타포스 옵션: 부스탯과 제논의 STR·DEX·LUK 가 빠지면 지수가 낮게 나옵니다
+        sub = self.context.stats.sub_names[0].lower()
+        self.assertGreater(weapon_add_value({"attack_power": 10, sub: 30}, self.context, 280)[0],
+                           weapon_add_value({"attack_power": 10}, self.context, 280)[0])
+        xenon = WeaponContext(reference_context("제논", "all_stat"), damage=100.0, boss_damage=300.0, ignore_defense=95.0)
+        self.assertEqual(len(weapon_add_value({"str": 150, "dex": 150, "luk": 150}, xenon, 280)[1]), 3)
+
     def test_weapon_starforce_matches_real_items(self):
         # 1~15성 내림(순수 공/마 ÷ 50) + 1, 16~22성 무기 표. 실제 API 스타포스 값과 같아야 합니다.
         self.assertEqual(weapon_starforce_option(200, 22, 390, "luk", ("DEX",))["attack_power"], 246)  # 제네시스 대거 (318 + 작 72)

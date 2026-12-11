@@ -238,6 +238,9 @@ class PotentialOptionTests(unittest.TestCase):
         self.assertEqual(starforce_option(250, 23, "luk", ("DEX",)), {"luk": 159, "dex": 159, "attack_power": 143})
         self.assertEqual(starforce_option(200, 15, "str", ("DEX",), "장갑"), {"str": 40, "dex": 40, "attack_power": 7})
         self.assertIsNone(starforce_option(130, 21, "str"))  # 130제는 20성까지
+        # 130제 미만(보스 장신구 등)도 1~15성 스탯은 같습니다. 표가 없으면 스타포스 축이 통째로 빠집니다
+        self.assertEqual(starforce_option(120, 15, "str", ("DEX",)), {"str": 40, "dex": 40, "attack_power": 0})
+        self.assertIsNone(starforce_option(120, 16, "str"))
 
     def test_starforce_axis_is_real_stats_against_22_stars(self):
         over = {**self.challenger_top, "starforce": "25", "item_starforce_option": {"int": "145", "luk": "145", "magic_power": "175"}}
@@ -465,6 +468,23 @@ class PotentialOptionTests(unittest.TestCase):
         self.assertLess(star["value"], star["max"])
 
 
+    def test_real_starforce_is_not_mistaken_for_noljang(self):
+        # 작이 좋아도 API 가 스타포스 수치를 주면 스타포스 장비입니다. 놀장으로 보면 스타포스 축이 놀장 표 값으로 부풉니다
+        item = {"item_equipment_part": "모자", "item_equipment_slot": "모자", "item_name": "하이네스 워리어헬름", "starforce": "12",
+                "starforce_scroll_flag": "미사용", "item_base_option": {"base_equipment_level": 150},
+                "item_etc_option": {"str": "60", "attack_power": "12"}, "item_starforce_option": {"str": "31", "dex": "31"}}
+        row = evaluate_equipment([item], "히어로", 285)[0]
+        axes = {axis["key"]: axis["value"] for axis in row["scoring_basis"]["breakdown"]}
+        self.assertFalse(row["is_noljang"])
+        self.assertLess(axes["star"], 2)  # 실제 스타포스 수치(STR·DEX 31)의 값. 놀장 표로 계산하면 12 가 됩니다
+        # 130제 미만: 별이 있으면 스타포스 축이 생기고, 별이 없으면(강화 불가 장비일 수 있음) 만점에 넣지 않습니다
+        low = {**item, "item_name": "도미네이터 펜던트", "item_equipment_part": "펜던트", "item_equipment_slot": "펜던트",
+               "item_base_option": {"base_equipment_level": 120}, "item_etc_option": {}}
+        keys = lambda it: {axis["key"] for axis in evaluate_equipment([it], "히어로", 285)[0]["scoring_basis"]["breakdown"]}  # noqa: E731
+        self.assertIn("star", keys(low))
+        self.assertNotIn("star", keys({**low, "starforce": "0", "item_starforce_option": {}}))
+
+
 class DemonAvengerStandardTests(unittest.TestCase):
     """데몬어벤져(주스탯 HP)의 메큘레이터 지수 기준과 에디셔널 만점"""
 
@@ -496,8 +516,10 @@ class OverallRankTests(unittest.TestCase):
 
     def test_weapon_ranks_and_achievement_cuts(self):
         self.assertEqual(self.rank(98, "데스티니 대거", 9), "ABSOLUTE")          # 97 이상은 무기와 관계없이
-        self.assertEqual(self.rank(71, "데스티니 대거", 9), "DESTINY+")          # 데스티니 9작 + 70 초과
+        self.assertEqual(self.rank(81, "데스티니 대거", 9), "DESTINY+")          # 데스티니 9작 + 80 초과 (ELDER 와 같은 기준)
         self.assertEqual(self.rank(90, "데스티니 대거", 9), "DESTINY+")          # 9작은 ELDER 보다 위
+        self.assertEqual(self.rank(80, "데스티니 대거", 9), "DESTINY")           # 9작이어도 80 을 넘기지 않으면 DESTINY
+        self.assertEqual(self.rank(71, "데스티니 대거", 9), "DESTINY")
         self.assertEqual(self.rank(81, "데스티니 대거", 8), "ELDER")             # 80 초과면 DESTINY 보다 ELDER
         self.assertEqual(self.rank(80, "데스티니 대거", 8), "DESTINY")           # 80 은 넘기지 않음: 데스티니 (9작 미만) + 70 초과
         self.assertEqual(self.rank(71, "데스티니 대거", 8), "DESTINY")

@@ -155,15 +155,14 @@ def weapon_add_value(add_option: dict, context: WeaponContext, char_level: int) 
     """무기 추가옵션(환생의 불꽃)을 공% 단위 유효 급수로 합산합니다."""
     add_option = add_option or {}
     label = context.attack_label
-    main = context.stats.main_label
     lines = [
         (f"{label} +{add_option.get('magic_power' if label == '마력' else 'attack_power') or 0}", None),
         (f"보스 몬스터 데미지 +{add_option.get('boss_damage') or 0}%", None),
         (f"데미지 +{add_option.get('damage') or 0}%", None),
         (f"올스탯 +{add_option.get('all_stat') or 0}%", None),  # 불꽃 올스탯은 % (API all_stat 6 = 올스탯 6%)
     ]
-    if main in ("STR", "DEX", "INT", "LUK"):
-        lines.append((f"{main} +{add_option.get(main.lower()) or 0}", None))
+    for name in (*context.stats.main_names, *context.stats.sub_names):  # HP(데몬어벤져)는 키가 없어 0 으로 빠집니다
+        lines.append((f"{name} +{add_option.get(name.lower()) or 0}", None))
     recognized, total = [], 0.0
     for text, _ in lines:
         if text.endswith(" +0") or text.endswith(" +0%"):

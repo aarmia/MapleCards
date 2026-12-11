@@ -106,7 +106,7 @@ def group_candidates(extras):
     def ability_text(d):
         return [r.get("ability_value") for r in d.get("ability_info") or []]
 
-    groups.append(("ability", False, ability_text(ability), [(str(n), ability_text(ability[f"ability_preset_{n}"])) for n in range(1, 4) if (ability.get(f"ability_preset_{n}") or {}).get("ability_info")]))
+    groups.append(("ability", True, ability_text(ability), [(str(n), ability_text(ability[f"ability_preset_{n}"])) for n in range(1, 4) if (ability.get(f"ability_preset_{n}") or {}).get("ability_info")]))
     return groups
 
 

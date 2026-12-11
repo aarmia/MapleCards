@@ -304,9 +304,7 @@ def evaluate_equipment(items, char_class, char_level, unsupported=None, main_sta
         is_superior = special_items.superior_keyword in name
 
         if noljang.star_min <= star <= noljang.star_max and not is_superior and item_req_level <= noljang.max_level:
-            if etc_stats_max > noljang.etc_stat_strong and etc_atk_max > noljang.etc_attack_strong:
-                is_noljang = True
-            elif star_stats_max == 0 and (etc_stats_max > noljang.etc_stat_weak or etc_atk_max > noljang.etc_attack_weak):
+            if star_stats_max == 0 and (etc_stats_max > noljang.etc_stat_weak or etc_atk_max > noljang.etc_attack_weak):
                 is_noljang = True
 
         # 스타포스 %p: 스타포스로 오른 스탯·공/마 ÷ 22성 값 (같은 단위). 놀장·주문서 강화는 스타포스 옵션이 비어 놀장 표로 계산합니다.
@@ -326,7 +324,8 @@ def evaluate_equipment(items, char_class, char_level, unsupported=None, main_sta
             best_star = min(SCORING.starforce.benchmark.benchmark_star, max_starforce(item_req_level, name, is_superior))
             star_bench = starforce_benchmark_option(item_req_level, main_stat, context.sub_names, part) or \
                 starforce_option(item_req_level, best_star, main_stat, context.sub_names, part)
-            if star_bench:
+            # shortcut: 130제 미만은 스타포스가 안 되는 장비(이벤트 반지 등)를 API 로 가릴 수 없어 별이 있는 장비만 축을 만듭니다, 카탈로그에 가능 여부가 생기면 교체
+            if star_bench and (star > 0 or item_req_level >= 130):
                 by_scroll = is_noljang or item.get("starforce_scroll_flag") == "사용"
                 source = noljang_option(item_req_level, star, main_stat, context.sub_names) if by_scroll else item.get("item_starforce_option")
                 star_best = calculate_item_score(star_bench, char_class, main_stat=main_stat, context=context)

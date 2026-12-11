@@ -96,7 +96,7 @@ _SCORING_SPEC = {
         "gain": {k: list for k in ("stat_1_15", "glove_attack_stars", "levels", "stat_16", "attack_16")},
         "weapon": {"low_divisor": NUMBER, "weapon_like_min_attack": NUMBER, "attack_16": list},
     },
-    "noljang": {k: NUMBER for k in ("star_min", "star_max", "max_level", "etc_stat_strong", "etc_attack_strong", "etc_stat_weak", "etc_attack_weak")},
+    "noljang": {k: NUMBER for k in ("star_min", "star_max", "max_level", "etc_stat_weak", "etc_attack_weak")},
     "special_items": {"wse_slots": list, "special_parts": list, "secondary_slots": list, "superior_keyword": str,
                       "no_add_parts": list, "limited_names": list},
 }
