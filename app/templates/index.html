@@ -23,9 +23,8 @@
         <!-- 데스크톱: 결과 위 오른쪽 탭 -->
         {{ view_tabs("hidden md:flex md:justify-end mb-4") }}
 
+        {# 요약 카드 안에 랭크 판(_overall_review.html)이 들어 있습니다 #}
         {% include "components/_summary.html" %}
-
-        {% include "components/_overall_review.html" %}
 
         <!-- 모바일: 바뀌는 영역 바로 위에 붙고 스크롤해도 화면 위에 남는 탭 -->
         {{ view_tabs("md:hidden sticky top-0 z-30 -mx-2 px-2 py-2 mb-2 bg-neutral-50/95 backdrop-blur") }}

@@ -1,5 +1,7 @@
+<!-- 판정: 랭크 이름과 장비 달성률. 요약 카드(_summary.html) 안에 들어갑니다.
+     랭크마다 다른 색과 움직임은 게임의 등급을 나타내는 것이라 그대로 둡니다 -->
 <template x-if="report?.overall">
-    <div class="mb-4 md:mb-6 p-4 md:p-8 rounded-lg shadow-sm animate-fade-in relative overflow-hidden"
+    <div class="p-4 md:p-5 rounded-lg shadow-sm animate-fade-in relative overflow-hidden"
          :class="{
             /* 흐르는 금빛·빛 쓸림·숨 쉬는 번짐은 base.html 의 .rank-absolute */
             'rank-absolute text-white border-4 border-yellow-200/80': report.overall.rank === 'ABSOLUTE',
@@ -16,41 +18,40 @@
             'bg-gradient-to-br from-neutral-500 via-zinc-400 to-neutral-500 text-white shadow-md': report.overall.rank === 'EPIC'
          }">
 
-        <div class="absolute top-0 right-0 p-4 opacity-[0.05]">
-            <svg class="w-28 h-28" fill="white" viewBox="0 0 20 20"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"></path><path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"></path></svg>
-        </div>
+        <!-- 좁은 화면은 위아래로, 넓은 화면(lg)은 랭크 왼쪽 · 달성률 오른쪽 -->
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 lg:gap-6">
+            <div class="px-6 py-1 rounded-md backdrop-blur-md shadow-inner flex items-center justify-center border border-white/20"
+                 :class="{
+                    'bg-black/20': report.overall.rank !== 'EPIC' && report.overall.rank !== 'ABSOLUTE',
+                    'bg-black/40': report.overall.rank === 'ABSOLUTE',   /* 금빛이 밝아지는 순간에도 글자가 읽히게 */
+                    'bg-neutral-700/50': report.overall.rank === 'EPIC'
+                 }">
+                <!-- 긴 랭크 이름(DESTINY CHALLENGER)은 한 줄에 들어가게 글자를 줄입니다 -->
+                <h2 class="font-rank-impact uppercase drop-shadow-lg leading-none pt-1 whitespace-nowrap"
+                    :class="[(report.overall.rank || '').length > 12 ? 'text-2xl md:text-4xl' : 'text-3xl md:text-5xl', report.overall.rank === 'DESTINY+' ? 'rank-glow-destiny' : '', report.overall.rank === 'ABSOLUTE' ? 'rank-glow-absolute text-amber-50' : '']"
+                    x-text="report.overall.rank || '-'"></h2>
+            </div>
 
-        <div class="flex flex-col md:flex-row items-center gap-6 relative z-10">
-            <div class="flex-1 text-center md:text-left">
-                <div class="flex flex-col md:flex-row md:items-center gap-2.5 md:gap-4">
-                    <div class="px-6 py-1 rounded-md backdrop-blur-md shadow-inner flex items-center justify-center border border-white/20"
-                         :class="{
-                            'bg-black/20': report.overall.rank !== 'EPIC' && report.overall.rank !== 'ABSOLUTE',
-                            'bg-black/40': report.overall.rank === 'ABSOLUTE',   /* 금빛이 밝아지는 순간에도 글자가 읽히게 */
-                            'bg-neutral-700/50': report.overall.rank === 'EPIC'
-                         }">
-                        <!-- 긴 랭크 이름(DESTINY CHALLENGER)은 한 줄에 들어가게 글자를 줄입니다 -->
-                        <h2 class="font-rank-impact uppercase drop-shadow-lg leading-none pt-1 whitespace-nowrap"
-                            :class="[(report.overall.rank || '').length > 12 ? 'text-2xl md:text-4xl' : 'text-3xl md:text-5xl', report.overall.rank === 'DESTINY+' ? 'rank-glow-destiny' : '', report.overall.rank === 'ABSOLUTE' ? 'rank-glow-absolute text-amber-50' : '']"
-                            x-text="report.overall.rank || '-'"></h2>
-                    </div>
-
-                    <span class="font-bold text-sm md:text-base px-4 py-1 md:py-1.5 rounded-full backdrop-blur-md shadow-inner"
-                          :class="{
-                            'bg-amber-950/60 text-amber-50 border border-yellow-200/70': report.overall.rank === 'ABSOLUTE',
-                            'bg-fuchsia-950/50 text-fuchsia-50 border border-fuchsia-200/60': report.overall.rank === 'DESTINY+',
-                            'bg-blue-950/40 text-blue-100 border border-blue-400/30': report.overall.rank === 'DESTINY',
-                            'bg-neutral-950/50 text-cyan-100 border border-amber-300/50': report.overall.rank === 'ELDER',
-                            'bg-rose-950/40 text-rose-100 border border-rose-300/40': report.overall.rank === 'DESTINY CHALLENGER',
-                            'bg-green-900/40 text-green-100 border border-green-400/30': report.overall.rank === 'ASTRA',
-                            'bg-red-900/40 text-red-100 border border-red-400/30': report.overall.rank === 'GENESIS',
-                            'bg-orange-950/40 text-orange-100 border border-orange-300/40': report.overall.rank === 'GENESIS CHALLENGER',
-                            'bg-neutral-700/50 text-neutral-100 border border-neutral-500': report.overall.rank === 'EPIC'
-                          }">
-                        장비 달성률: <span x-text="Number(report.overall.achievement || 0).toFixed(2)"></span>%
-                    </span>
+            <div class="lg:w-72 px-4 py-3 rounded-md backdrop-blur-md shadow-inner"
+                  :class="{
+                    'bg-amber-950/60 text-amber-50 border border-yellow-200/70': report.overall.rank === 'ABSOLUTE',
+                    'bg-fuchsia-950/50 text-fuchsia-50 border border-fuchsia-200/60': report.overall.rank === 'DESTINY+',
+                    'bg-blue-950/40 text-blue-100 border border-blue-400/30': report.overall.rank === 'DESTINY',
+                    'bg-neutral-950/50 text-cyan-100 border border-amber-300/50': report.overall.rank === 'ELDER',
+                    'bg-rose-950/40 text-rose-100 border border-rose-300/40': report.overall.rank === 'DESTINY CHALLENGER',
+                    'bg-green-900/40 text-green-100 border border-green-400/30': report.overall.rank === 'ASTRA',
+                    'bg-red-900/40 text-red-100 border border-red-400/30': report.overall.rank === 'GENESIS',
+                    'bg-orange-950/40 text-orange-100 border border-orange-300/40': report.overall.rank === 'GENESIS CHALLENGER',
+                    'bg-neutral-700/50 text-neutral-100 border border-neutral-500': report.overall.rank === 'EPIC'
+                  }">
+                <div class="flex items-baseline justify-between gap-4">
+                    <span class="text-xs font-medium">장비 달성률</span>
+                    <span class="text-3xl font-bold tabular-nums tracking-tight leading-none"><span x-text="Number(report.overall.achievement || 0).toFixed(2)"></span><span class="text-xl">%</span></span>
                 </div>
-
+                <!-- 만점(100%) 대비 지금 위치 -->
+                <div class="mt-2.5 h-1.5 rounded-full bg-white/20 overflow-hidden" aria-hidden="true">
+                    <div class="h-full rounded-full bg-white/90" :style="{ width: Math.min(100, Math.max(0, report.overall.achievement || 0)) + '%' }"></div>
+                </div>
             </div>
         </div>
     </div>
