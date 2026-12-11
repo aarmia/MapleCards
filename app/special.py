@@ -8,7 +8,7 @@
 import re
 from datetime import datetime, timedelta, timezone
 
-from app.potential import convert_line, score_detail
+from app.potential import analyze_lines, convert_line
 from app.scoring_config import POTENTIAL
 from app.weapon import WeaponContext, convert_weapon_line
 
@@ -86,15 +86,8 @@ def convert_special_line(option: str, context: WeaponContext, char_level: int) -
 
 
 def analyze_special_lines(options: list[str], context: WeaponContext, char_level: int) -> dict:
-    recognized, total = [], 0.0
-    for option in options:
-        converted = convert_special_line(option, context, char_level) if option else None
-        if converted is None:
-            continue
-        value, rule = converted
-        total += value
-        recognized.append({"option": option, "value": round(value, 2), "rule": rule})
-    return score_detail(total, recognized, options, context.stats.main_label)
+    return analyze_lines(options, context, char_level, convert_special_line)
+
 
 
 def best_total(part: str, context: WeaponContext, char_level: int) -> float:

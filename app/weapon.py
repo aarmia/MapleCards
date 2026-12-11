@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 
 from app.calculator import calculate_item_score, get_potential_options
-from app.potential import StatContext, convert_line, score_detail
+from app.potential import StatContext, analyze_lines, convert_line
 from app.scoring_config import POTENTIAL, SCORING
 
 _ATTACK_PCT = re.compile(r"^(공격력|마력) \+(\d+(?:\.\d+)?)%$")
@@ -116,15 +116,7 @@ def convert_weapon_line(option: str, context: WeaponContext, char_level: int) ->
 
 
 def analyze_weapon_lines(options: list[str], context: WeaponContext, char_level: int) -> dict:
-    recognized, total = [], 0.0
-    for option in options:
-        converted = convert_weapon_line(option, context, char_level) if option else None
-        if converted is None:
-            continue
-        value, rule = converted
-        total += value
-        recognized.append({"option": option, "value": round(value, 2), "rule": rule})
-    return score_detail(total, recognized, options, context.stats.main_label)
+    return analyze_lines(options, context, char_level, convert_weapon_line)
 
 
 def soul_lines(item_data: dict) -> list[str]:

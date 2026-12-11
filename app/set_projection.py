@@ -78,13 +78,13 @@ def membership(item):
     return ""
 
 
-def _items(items):
+def active_items(items):
     return [i for i in items if i.get("item_equipment_slot") != "예비 특수 반지"]
 
 
 def count_sets(items, api_names=()):
     """착용 아이템의 세트별 개수. 무기는 계열 이름이 들어간 API 세트명에 세고, 제네시스·데스티니는 럭키 아이템 규칙을 적용합니다."""
-    items = _items(items)
+    items = active_items(items)
     counts = Counter(value for item in items if item.get("item_equipment_slot") != "무기" and (value := membership(item)))
 
     def family_set(family):
@@ -142,7 +142,7 @@ def _parse(text):
 
 def analyze_sets(equipped, selected, data):
     """세트별로 검증해 통과한 세트의 효과 차이만 delta 에 더합니다. 통과하지 못한 세트는 skipped 에 이유와 함께 남깁니다."""
-    equipped, selected = _items(equipped), _items(selected)
+    equipped, selected = active_items(equipped), active_items(selected)
     api = {_name(row["set_name"]): row for row in (data or {}).get("set_effect", [])}
     before, after = count_sets(equipped, api), count_sets(selected, api)
     checks, changes, reasons, skipped, delta = [], [], [], [], _zero()

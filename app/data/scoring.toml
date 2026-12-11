@@ -4,15 +4,6 @@
 # ── 추가옵션 ─────────────────────────────────────────────
 # 진단에서는 급수의 공/마·올스탯%·부스탯 계수를 캐릭터 효율로 계산합니다(calculator._context_add_rows).
 # 아래 고정 계수는 캐릭터 스탯이 없는 단독 호출(테스트 등)에서만 쓰는 대체값입니다.
-[add_option.grade]            # 추옵 급수 환산: 주스탯 + 올스탯% × a + 공격력(마력) × b
-all_stat_pct_default = 10
-all_stat_pct_all_stat = 20    # 제논
-attack_default = 4
-attack_all_stat = 5           # 제논
-attack_hp = 15                # 데몬어벤져 (최대 HP + 공격력 × 15)
-magic_int = 3                 # INT 직업은 마력 × 3
-sub_stat_divisor = 10         # 부스탯(classes.toml secondary_stat)은 ÷ 10 으로 합산
-
 [add_option.flame]            # 환생의 불꽃 최대치. 레벨 하한 내림차순 첫 일치: [레벨 하한, 단일 추옵, 이중 추옵, 최대 HP] 는 등급 1 당 수치
 max_tier = 7                  # 최대 등급 (수치 × max_tier 가 최대값)
 bands = [[250, 12, 7, 700], [200, 11, 6, 600], [160, 9, 5, 480], [150, 8, 4, 450], [140, 8, 4, 420], [0, 7, 4, 390]]
@@ -135,7 +126,6 @@ etc_attack_weak = 15
 [special_items]
 wse_slots = ["무기", "보조무기", "엠블렘"]
 special_parts = ["훈장", "뱃지", "포켓 아이템", "칭호"]
-secondary_slots = ["보조무기", "엠블렘"]                  # 추옵·스타포스를 고정 점수로 두는 슬롯
 superior_keyword = "타일런트"
 no_add_parts = ["반지", "어깨장식", "기계 심장", "보조무기", "엠블렘"]   # 추가옵션 축이 없는 부위 (부위·장착 칸 이름에 포함)
 # 이벤트 반지: 스펙업 추천에서 뺍니다 (이름에 포함)

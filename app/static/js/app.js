@@ -770,19 +770,18 @@ document.addEventListener('alpine:init', () => {
             return this.specUpPrices[this.priceItem(action).name] !== undefined;
         },
 
-        setSpecUpPrice(action, value) {
-            const eok = Number(value);
-            if (value === '' || !Number.isFinite(eok) || eok < 0) return;
-            this.specUpPrices = { ...this.specUpPrices, [this.priceItem(action).name]: eok };
-            try { localStorage.setItem('specup-prices', JSON.stringify(this.specUpPrices)); } catch (e) { /* 저장 불가(사생활 보호 모드 등) */ }
+        // 직접 넣은 시세 저장(value 가 undefined 면 되돌리기). store: 'specUpPrices'(노작) · 'specUpMaterials'(재료)
+        saveOverride(store, storageKey, name, value) {
+            const prices = { ...this[store] };
+            if (value === undefined) delete prices[name];
+            else if (value === '' || !Number.isFinite(Number(value)) || Number(value) < 0) return;
+            else prices[name] = Number(value);
+            this[store] = prices;
+            try { localStorage.setItem(storageKey, JSON.stringify(prices)); } catch (e) { /* 저장 불가(사생활 보호 모드 등) */ }
         },
 
-        resetSpecUpPrice(action) {
-            const prices = { ...this.specUpPrices };
-            delete prices[this.priceItem(action).name];
-            this.specUpPrices = prices;
-            try { localStorage.setItem('specup-prices', JSON.stringify(prices)); } catch (e) { /* 무시 */ }
-        },
+        setSpecUpPrice(action, value) { this.saveOverride('specUpPrices', 'specup-prices', this.priceItem(action).name, value ?? ''); },
+        resetSpecUpPrice(action) { this.saveOverride('specUpPrices', 'specup-prices', this.priceItem(action).name); },
 
         // 시드링 연마석 시세(억): 사용자가 바꾼 값, 없으면 기본 시세. 같은 연마석을 쓰는 모든 반지에 함께 적용됩니다.
         materialPrice(action) {
@@ -794,19 +793,8 @@ document.addEventListener('alpine:init', () => {
             return this.specUpMaterials[action.material.name] !== undefined;
         },
 
-        setMaterialPrice(action, value) {
-            const eok = Number(value);
-            if (value === '' || !Number.isFinite(eok) || eok < 0) return;
-            this.specUpMaterials = { ...this.specUpMaterials, [action.material.name]: eok };
-            try { localStorage.setItem('specup-materials', JSON.stringify(this.specUpMaterials)); } catch (e) { /* 무시 */ }
-        },
-
-        resetMaterialPrice(action) {
-            const prices = { ...this.specUpMaterials };
-            delete prices[action.material.name];
-            this.specUpMaterials = prices;
-            try { localStorage.setItem('specup-materials', JSON.stringify(prices)); } catch (e) { /* 무시 */ }
-        },
+        setMaterialPrice(action, value) { this.saveOverride('specUpMaterials', 'specup-materials', action.material.name, value ?? ''); },
+        resetMaterialPrice(action) { this.saveOverride('specUpMaterials', 'specup-materials', action.material.name); },
 
         // 추천 카드는 20개씩 더 봅니다: 50개를 한 번에 그리면 폰에서 1초 넘게 멈춥니다.
         specUpCap(total) { return Math.min(total, this.report?.spec_up?.max || 50); },

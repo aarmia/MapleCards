@@ -79,6 +79,8 @@ async def current_json(url: str) -> str:
     """페이지에 심을 시세 JSON. url(PRICES_URL)이 있고 받을 때가 됐으면 원격을 받아 갱신합니다 (실패하면 지금 값 그대로)."""
     if not url or time.monotonic() < _state["next"]:
         return _state["json"]
+    if _lock.locked():  # 다른 요청이 받는 중이면 기다리지 않고 지금 값 (원격이 느려도 첫 화면이 멈추지 않게)
+        return _state["json"]
     async with _lock:
         if time.monotonic() >= _state["next"]:
             try:

@@ -157,47 +157,6 @@ class StatContext:
         config = POTENTIAL.crit_rate
         return config.reinforce_ratio * config.reinforce_uptime * self.pct_per_crit_damage
 
-    def notes(self) -> list[str]:
-        """상세 모달의 가중치 목록에 보여줄 환산 기준"""
-        lines = [
-            "공통 수식 기반 추정 효율 · 직업별 패시브·버프 조건을 별도 보정하지 않아 실제 효율 및 외부 환산 결과와 다를 수 있습니다",
-            f"잠재 유효 스탯% 환산 · 고정 스탯 1 = {self.pct_per_flat:.3g}%, 공/마 1 = {self.pct_per_attack:.3g}%, "
-            f"크리티컬 데미지 1% = {self.pct_per_crit_damage:.3g}%, 쿨감 1초 = {POTENTIAL.cooldown_per_second:g}%"
-        ]
-        optimization = self.sources.get("preset_optimization")
-        if optimization:
-            selected = optimization["selected"]
-            labels = {"equipment": "장비", "hyper_stat": "하이퍼", "union": "유니온", "link": "링크", "ability": "어빌리티"}
-            lines.append("저장 프리셋 조합 최적화 · " + " / ".join(f"{labels[key]} {value if value != 'current' else '현재'}" for key, value in selected.items()))
-            lines.append(f"보스 방어율 {optimization['boss_defense_percent']:g}% 가정 · 실제 DPS가 아닌 스탯 비교 지수 · 조건부 가동률·쿨감·버프 지속시간은 미보정")
-        if self.crit_rate is not None:
-            lines.append(
-                f"크리티컬 확률 (현재 {self.crit_rate:g}%) · 1% = {self.pct_per_crit_rate:.3g}%, "
-                f"100% 초과 1% = {self.pct_per_excess_crit_rate:.3g}%"
-            )
-        if self.basis == "reference":
-            lines.append("캐릭터 스탯을 알 수 없어 기준 캐릭터 값으로 환산")
-        elif self.basis == "estimated":
-            lines.append("일부 수치 또는 프리셋 효과는 추정값을 사용합니다")
-        if self.sources.get("attack_pct_basis") == "equipment_only":
-            lines.append("공/마% 복원은 장비·소울 옵션 기준 · API 최종 스탯에 포함된 스킬 효과는 그대로 사용하며 별도로 더하거나 빼지 않습니다")
-        if self.sources.get("equipment_basis") == "selected_preset":
-            if optimization:
-                lines.append("현재 API 스탯을 기준으로 선택한 저장 프리셋의 인식 가능한 효과 차이만 반영합니다")
-            elif self.sources.get("preset_projection") == "equipped":
-                lines.append("최적 프리셋과 현재 착용 장비가 같아 실제 API 스탯을 사용합니다")
-            else:
-                lines.append("최적 프리셋 추정 환산 · 장비와 잠재의 고정 주스탯·부스탯·공/마 차이 반영 (특수 직업·복수 부스탯·스킬 효과 등은 일부 미보정)")
-        if self.sources.get("set_projection_status") == "unresolved":
-            reasons = self.sources.get("set_projection", {}).get("reasons", [])
-            lines.append("세트 효과 차이 미보정 · " + (" / ".join(reasons) if reasons else "선택 프리셋을 실제 착용한 뒤 다시 조회해 주세요"))
-        elif self.sources.get("set_projection_status") == "applied":
-            report = self.sources["set_projection"]
-            lines.append("API 대조 통과 후 세트 보정 · " + " / ".join(f"{x['set']} {x['before']}→{x['after']}" for x in report["changes"]))
-        elif self.sources.get("set_projection_status") == "verified_unchanged":
-            lines.append("현재 장비 세트 수·활성 효과 API 대조 통과 · 추가 세트 가산 없음")
-        return lines
-
     def as_dict(self) -> dict:
         return {
             "basis": self.basis,
@@ -410,17 +369,19 @@ def score_detail(score: float, recognized: list[dict], options: list[str], main_
     return {"score": round(score, 2), "recognized": recognized, "ignored": ignored, "unsupported": unsupported}
 
 
-def analyze_lines(options: list[str], context: StatContext, char_level: int) -> dict:
-    """잠재 줄 목록을 유효 스탯% 로 합산하고 인식·제외·미지원으로 나눕니다."""
+def analyze_lines(options: list[str], context, char_level: int, convert=None) -> dict:
+    """잠재 줄 목록을 유효 스탯% 로 합산하고 인식·제외·미지원으로 나눕니다.
+    convert: 줄 환산 함수 (기본 convert_line). 무기류·특수 부위는 WeaponContext 와 자기 환산 함수를 넘깁니다."""
+    convert = convert or convert_line
     recognized, total = [], 0.0
     for option in options:
-        converted = convert_line(option, context, char_level) if option else None
+        converted = convert(option, context, char_level) if option else None
         if converted is None:
             continue
         value, rule = converted
         total += value
         recognized.append({"option": option, "value": round(value, 2), "rule": rule})
-    return score_detail(total, recognized, options, context.main_label)
+    return score_detail(total, recognized, options, getattr(context, "stats", context).main_label)
 
 
 def best_armor_total(kind: str, part: str, context: StatContext, char_level: int, item_level: int = 0) -> float:

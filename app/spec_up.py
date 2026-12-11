@@ -18,6 +18,7 @@ import itertools
 import json
 import math
 import re
+from bisect import bisect_left
 
 from app.calculator import calculate_item_score, flame_best_add_option, max_starforce, starforce_option
 from app.damage_index import ReplacementModel, flame_options, line_options
@@ -146,21 +147,24 @@ def best_target(dist: dict, current: float, cost_per_try: float, setup_cost: flo
     return best
 
 
-def flame_steps(dist: dict, current: float, cost_per_try: float) -> list[dict]:
+def flame_steps(dist: dict, current: float, cost_per_try: float, rewards: dict | None = None) -> list[dict]:
     """추가옵션 목표 단계: 현재 + first_step 급 이상, 그 뒤 step 급씩. 나올 수 있는 최대 급수까지 단계마다
-    성공 확률·평균 재설정·기대 비용·성공 시 기대 급수 증가를 계산합니다."""
+    성공 확률·평균 재설정·기대 비용·성공 시 기대 급수 증가(rewards 가 있으면 기대 보상도)를 계산합니다."""
     flame = SPEC_UP.flame
-    top = max(dist)
-    steps, target = [], current + flame.first_step
+    grades = sorted(set(dist) | set(rewards or ()))
+    tails, chance, value, reward = [], 0.0, 0.0, 0.0  # 급수 이상 구간의 (확률, 값 합, 보상 합). 단계마다 분포를 다시 훑으면 진단 시간의 절반입니다
+    for grade in reversed(grades):
+        chance, value = chance + dist.get(grade, 0), value + grade * dist.get(grade, 0)
+        reward += (rewards or {}).get(grade, 0)
+        tails.append((chance, value, reward))
+    tails.reverse()
+    steps, target, top = [], current + flame.first_step, max(dist)
     while target <= top + 1e-9:
-        hits = [(value, chance) for value, chance in dist.items() if value >= target - 1e-9]
-        chance = sum(p for _, p in hits)
+        chance, value, reward = tails[bisect_left(grades, target - 1e-9)]
         if chance < MIN_STEP_CHANCE:  # 100만 번에 한 번보다 드문 목표는 보여주지 않습니다
             break
-        if chance > 0:
-            gain = sum(v * p for v, p in hits) / chance - current
-            steps.append({"plus": round(target - current, 1), "target": round(target, 1), "threshold": target, "chance": chance,
-                          "tries": 1 / chance, "cost": cost_per_try / chance, "gain": gain})
+        steps.append({"plus": round(target - current, 1), "target": round(target, 1), "chance": chance, "tries": 1 / chance,
+                      "cost": cost_per_try / chance, "gain": value / chance - current, "reward": reward / chance})
         target += flame.step
     return steps
 
@@ -341,16 +345,13 @@ def flame_actions(row: dict, item: dict, context: StatContext, class_name: str, 
         return []
     dist, moments = flame_tables(row["level"], class_name, main_stat, context, memo)
     current = calculate_item_score(item["item_add_option"], class_name, main_stat, context)
-    steps = flame_steps(dist, current, SPEC_UP.flame.cost * EOK) if context.pct_per_flat > 0 else []
     # 특수 주스탯 직업(moments 없음)은 급수 증가 × 환산으로 어림합니다 (legacy_special_stat)
     direct_rewards = flame_rewards(moments, item["item_add_option"], context) if moments is not None else None
+    steps = flame_steps(dist, current, SPEC_UP.flame.cost * EOK, direct_rewards) if context.pct_per_flat > 0 else []
     damage_per_pct, unit = final_damage_per_pct(context), SPEC_UP.ranking.unit
     for step in steps:  # 급수 증가를 주스탯% 로, 단계마다 효율
-        step["gain"] *= context.pct_per_flat
-        step["final_damage"] = (sum(value for grade, value in direct_rewards.items() if grade >= step["threshold"] - 1e-9)
-                                / step["chance"] if direct_rewards is not None else step["gain"] * damage_per_pct)
+        step["final_damage"] = step["reward"] if direct_rewards is not None else step["gain"] * context.pct_per_flat * damage_per_pct
         step["gain"] = step["final_damage"] / damage_per_pct
-        step["efficiency"] = round(step["gain"] / (step["cost"] / unit), 4)
         step["damage_efficiency"] = step["final_damage"] / (step["cost"] / unit)
     if not steps:
         return []
@@ -361,8 +362,8 @@ def flame_actions(row: dict, item: dict, context: StatContext, class_name: str, 
              "final_damage": best["final_damage"], "model": "direct" if direct_rewards is not None else "legacy_special_stat",
              "gain": best["gain"], "cost": best["cost"], "chance": best["chance"], "tries": best["tries"],
              "current_grade": round(current, 1),
-             "steps": [{**step, "gain": round(step["gain"], 2), "cost": round(step["cost"]),
-                        "chance": round(step["chance"], 8), "tries": round(step["tries"], 1)} for step in steps]}]
+             "steps": [{"plus": step["plus"], "target": step["target"], "chance": round(step["chance"], 8), "cost": round(step["cost"]),
+                        "damage_efficiency": step["damage_efficiency"]} for step in steps]}]
 
 
 def radiant_replaceable() -> set:
@@ -507,7 +508,6 @@ def seed_ring_action(name: str, level: int, class_name: str, context: StatContex
 
 
 LISTING_AXIS = "매물 교체"
-LISTING_PARTS_SKIP = ()   # 매물 교체를 하지 않는 부위
 ACCESSORY_TIERS = (BOSS, DAWN, PITCHED, RADIANT)   # 장신구 교체 순서: 보스 → 여명 → 칠흑 → 광휘 (상위가 없으면 지금이 최상위)
 LOWER_HEARTS = ("리튬 하트", "페어리 하트", "티타늄 하트", "플라즈마 하트")   # 같은 아이템 매물 없이 컴플리트 언더컨트롤 교체만
 TOP_HEART, GENESIS_BADGE = "컴플리트 언더컨트롤", "창세의 뱃지"
@@ -575,19 +575,27 @@ def special_replace_action(row: dict, item: dict, items: list, context: StatCont
         note = f"{spec} (불꽃 기댓값 × 1/{round(1 / SPEC_UP.listing.radiant_flame_cost_share)} = {craft / EOK:.1f}억)"
     else:
         return None
-    after = [{**other, "item_name": target} if other is item else other for other in items]
-    delta, changes = set_change(items, after)
+    delta, changes = set_change(items, swap_item(items, item, target))
     set_value = set_fields_pct(delta, context, weapon, char_level) if delta else 0.0
     gain = target_value - (row.get("total_score") or 0) + set_value
     if gain <= 0.05:
         return None
-    set_text = ", ".join(f"{set_name} {old}→{new}" for set_name, (old, new) in sorted(changes.items()))
+    set_text = set_changes_text(changes)
     # 다른 교체 추천과 같은 꼴 ("이름 · 내용(으)로 교체"): 화면은 제목과 겹치는 이름을 떼고 내용만 보여줍니다
     return {"axis": UPGRADE_AXIS, "label": to_replace(f"{target} · {spec}"), "final_damage": gain * final_damage_per_pct(context), "gain": gain,
             "model": "listing_linear", "level": level, "pieces": 1, "star": 0, "target_star": 0, "listing_fixed": craft, "rank": 30,
             "price_item": {"name": target, "part": part, "slot": row.get("slot"), "level": level},
             "detail": f"{note} + 세트 {set_text} ({set_value:+.1f}%p) · 비용 = {target} 시세 (교환 불가라 직접 입력)" + (" + 추옵 불꽃" if craft else ""),
             "set_change": f"세트 {set_text} ({set_value:+.1f}%p)" if set_text else ""}
+
+
+def swap_item(items: list, item: dict, name: str) -> list:
+    """item 한 칸만 name 으로 바꾼 장비 목록 (세트 변화 계산용)"""
+    return [{**other, "item_name": name} if other is item else other for other in items]
+
+
+def set_changes_text(changes: dict) -> str:
+    return ", ".join(f"{name} {old}→{new}" for name, (old, new) in sorted(changes.items()))
 
 
 MITRA = "미트라의 분노"   # 칠흑 엠블렘. 이름은 "미트라의 분노 : <직업군>"
@@ -603,7 +611,7 @@ def emblem_actions(row: dict, item: dict, items: list, context: StatContext, wea
     if weapon is None or current is None or target not in CATALOG_ITEMS or final_damage_per_pct(context) <= 0:
         return []
     same = " ".join((item.get("item_name") or "").split()) == target
-    delta, changes = (None, {}) if same else set_change(items, [{**other, "item_name": target} if other is item else other for other in items])
+    delta, changes = (None, {}) if same else set_change(items, swap_item(items, item, target))
     base, level = CATALOG_ITEMS[target].get("base") or {}, CATALOG_ITEMS[target]["level"]
     std_row = (standard or {}).get("rows", {}).get(row["slot"])
 
@@ -615,7 +623,7 @@ def emblem_actions(row: dict, item: dict, items: list, context: StatContext, wea
                 + (set_fields_pct(delta, ctx, wpn, char_level) if delta else 0.0))
 
     set_value = set_fields_pct(delta, context, weapon, char_level) if delta else 0.0
-    set_text = ", ".join(f"{name} {old}→{new}" for name, (old, new) in sorted(changes.items()))
+    set_text = set_changes_text(changes)
     set_note = f"세트 {set_text} ({set_value:+.1f}%p)" if set_text else ""
     actions = []
     for number, grade in enumerate(config.emblem_grades, 1):
@@ -701,8 +709,7 @@ def listing_actions(row: dict, item: dict, context: StatContext, class_name: str
     서버 비용(listing_fixed) = 잠재·에디 큐브 기댓값 × cube_cost_share + 추옵 불꽃 + 주문서. 노작 시세·스타포스 0→목표 성은 화면이 더합니다(부품마다)."""
 
     level, part, slot, current = row.get("level"), row.get("part") or "", row.get("slot"), row.get("total_score")
-    if current is None or not level or context.pct_per_flat <= 0 or final_damage_per_pct(context) <= 0 \
-            or any(keyword in part for keyword in LISTING_PARTS_SKIP):
+    if current is None or not level or context.pct_per_flat <= 0 or final_damage_per_pct(context) <= 0:
         return []
     std_row = (standard or {}).get("rows", {}).get(slot)
     same_item = {"name": " ".join((item.get("item_name") or "").split()), "level": level, "part": part, "slot": slot,
@@ -775,7 +782,7 @@ def _upgrade_targets(item, part, slot, group, family, items, context, weapon, st
             names = [n for n in [find(tier, slot, False)] if n]
         if not names:
             continue
-        swapped = [{**other, "item_name": names[0]} if other is item else other for other in items]
+        swapped = swap_item(items, item, names[0])
         swapped += [{"item_name": name, "item_equipment_slot": CATALOG_ITEMS[name]["slot"]} for name in names[1:]]
         pieces = [_piece(name, CATALOG_ITEMS[name]["slot"], weapon, std_weapon, class_name, main_stat, char_level) for name in names]
         targets.append(_with_set({"axis": UPGRADE_AXIS, "names": names, "pieces": pieces, "rank": ARMOR_TIERS.index(tier), "max_grade": None,
@@ -814,7 +821,7 @@ def _with_set(target: dict, items_before: list, items_after: list, context, weap
     std_ctx, std_weapon = (standard or {}).get("context"), (standard or {}).get("weapon")
     target["set"] = {"own": set_fields_pct(delta, context, weapon, char_level) if delta else 0.0,
                      "std": set_fields_pct(delta, std_ctx, std_weapon, char_level) if delta and std_ctx else 0.0}
-    target["set_text"] = ", ".join(f"{name} {old}→{new}" for name, (old, new) in sorted(changes.items()))
+    target["set_text"] = set_changes_text(changes)
     return target
 
 
@@ -833,7 +840,7 @@ def _accessory_targets(item, part, slot, path, tier, items, context, weapon, sta
                       if name in CATALOG_ITEMS and CATALOG_ITEMS[name].get("part") == part and name not in equipped]
     targets = []
     for name, index in candidates:
-        after = [{**other, "item_name": name} if other is item else other for other in items]
+        after = swap_item(items, item, name)
         set_name = TOP_HEART if path == "heart" else ACCESSORY_TIERS[index]
         targets.append(_with_set({"axis": UPGRADE_AXIS, "names": [name], "rank": index,
                                   "max_grade": SPEC_UP.listing.grade_cap.get(set_name), "radiant": set_name == RADIANT,
@@ -1229,7 +1236,8 @@ def soul_action(item: dict, level: int, context: StatContext, weapon: WeaponCont
 
 def seed_ring_value(name: str, level: int, class_name: str, context: StatContext, damage_total: float) -> tuple[float, float] | None:
     """시드링 효과의 주스탯 %p 환산 (지금 레벨, 최고 레벨). 리스트레인트·컨티뉴어스만, 나머지는 None.
-    리레 = 구간 딜 비중 × 공/마 ÷ 공/마 배율, 컨티 = 가동률 × (보공·공/마 상대 증가). 다음 레벨 추천과 같은 식입니다."""
+    리레 = 구간 딜 비중 × 공/마 ÷ 공/마 배율, 컨티 = 가동률 × (보공·공/마 상대 증가).
+    다음 레벨 추천(seed_ring_action)과 달리 반지 하나만 봅니다: 리레의 공/마 배율에 컨티 공/마를 더하지 않아, 점수가 다른 반지에 따라 바뀌지 않습니다."""
     ring = SPEC_UP.seed_ring
     per_pct = final_damage_per_pct(context)
     attack = context.attack_multiplier_effective * 100

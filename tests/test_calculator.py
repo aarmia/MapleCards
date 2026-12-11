@@ -14,6 +14,8 @@ from app.calculator import (
     calculate_potential_score,
     get_main_stat,
     get_potential_options,
+    max_starforce,
+    noljang_option,
     starforce_benchmark_option,
     starforce_option,
 )
@@ -68,7 +70,6 @@ class PotentialOptionTests(unittest.TestCase):
                     value, _ = convert_line(option, context, 290)
                     self.assertTrue(math.isfinite(value))
                     self.assertGreaterEqual(value, 0)
-                self.assertTrue(any("공통 수식 기반 추정" in note for note in context.notes()))
 
     def test_soul_attack_percent_counts_new_and_legacy_options(self):
         items = [{"potential_option_1": "공격력 +185%",
@@ -241,6 +242,15 @@ class PotentialOptionTests(unittest.TestCase):
         # 130제 미만(보스 장신구 등)도 1~15성 스탯은 같습니다. 표가 없으면 스타포스 축이 통째로 빠집니다
         self.assertEqual(starforce_option(120, 15, "str", ("DEX",)), {"str": 40, "dex": 40, "attack_power": 0})
         self.assertIsNone(starforce_option(120, 16, "str"))
+
+    def test_noljang_table_and_max_star_by_level(self):
+        # 놀장 12성: 1~5성 스탯 합 + 6~12성 공/마 합. 일의 자리 5 레벨(135제)은 앞뒤 레벨 스탯 평균 · 낮은 쪽 공/마
+        self.assertEqual(noljang_option(150, 12, "str", ("DEX",)), {"str": 115, "dex": 115, "attack_power": 85})
+        self.assertEqual(noljang_option(135, 12, "str", ("DEX",)), {"str": 95, "dex": 95, "attack_power": 71})
+        self.assertEqual(noljang_option(150, 5, "str"), {"str": 115, "attack_power": 0})
+        # 기준 만점 성: 레벨 구간 · 제네시스 22 · 데스티니 25 · 슈페리얼 15
+        self.assertEqual([max_starforce(level) for level in (110, 120, 130, 200)], [10, 15, 20, 30])
+        self.assertEqual((max_starforce(200, "제네시스 대거"), max_starforce(250, "데스티니 보우"), max_starforce(150, "타일런트", True)), (22, 25, 15))
 
     def test_starforce_axis_is_real_stats_against_22_stars(self):
         over = {**self.challenger_top, "starforce": "25", "item_starforce_option": {"int": "145", "luk": "145", "magic_power": "175"}}
@@ -429,11 +439,11 @@ class PotentialOptionTests(unittest.TestCase):
         for char_class, main in (("섀도어", "luk"), ("나이트워커", "luk"), ("비숍", "int"),
                                  ("제논", "all_stat"), ("데몬어벤져", "hp"), ("히어로", "str")):
             entries = add_option_entries(option, char_class, main_stat=main)
-            self.assertAlmostEqual(sum(e["value"] for e in entries), calculate_item_score(option, char_class, main_stat=main), places=6, msg=char_class)
+            # 줄 값은 소수 둘째 자리로 반올림해 보여 줍니다
+            self.assertAlmostEqual(sum(e["value"] for e in entries), calculate_item_score(option, char_class, main_stat=main), delta=0.05, msg=char_class)
         rows = {e["option"]: (e["value"], e["rule"]) for e in add_option_entries(option, "섀도어", main_stat="luk")}
         self.assertEqual(rows["LUK +168"], (168, "주스탯"))
-        self.assertEqual(rows["올스탯 +6%"], (60, "올스탯% × 10"))
-        self.assertEqual(rows["DEX +42"], (4.2, "부스탯 ÷ 10"))
+        self.assertLess(rows["DEX +42"][0], 42)  # 부스탯은 주스탯보다 낮게
         self.assertEqual(add_option_entries({}, "섀도어", main_stat="luk"), [])
 
 

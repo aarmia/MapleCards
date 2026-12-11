@@ -271,3 +271,18 @@ app.modalInHistory = false;
 app.modalChanged(false);
 assert.equal(visits.join(), 'push,back,push');
 console.log('dialogs lock the page behind them and give focus back: OK');
+
+// 메소 표기와 시세 입력: 화면에만 있는 계산이라 여기서 봅니다
+assert.equal([5e3, 1.5e7, 2.5e10, 1.2345e12].map(v => app.formatMeso(v)).join(' | '), '1만 | 0.1억 | 250억 | 1조 2,345억');
+const typed = { target: { value: '1a2.3.4' } };
+assert.equal(app.cleanPriceInput(typed), '12.34');  // 숫자와 첫 소수점만 남깁니다
+assert.equal(typed.target.value, '12.34');
+assert.equal(['', '.', '1.', '.5', '12'].map(text => app.priceValid(text)).join(), 'false,false,true,true,true');
+// 직접 넣은 시세: 저장 · 잘못된 값은 무시 · 되돌리기 (노작과 재료가 같은 코드)
+const priced = { item: { name: '테스트 반지' }, material: { name: '테스트 연마석' } };
+app.setSpecUpPrice(priced, '12.5'); app.setSpecUpPrice(priced, '-1'); app.setSpecUpPrice(priced, 'abc'); app.setMaterialPrice(priced, '3');
+assert.equal(JSON.stringify([app.specUpPrices, app.specUpMaterials]), '[{"테스트 반지":12.5},{"테스트 연마석":3}]');
+assert.equal(stored['specup-prices'], '{"테스트 반지":12.5}');
+app.resetSpecUpPrice(priced); app.resetMaterialPrice(priced);
+assert.equal(JSON.stringify([app.specUpPrices, app.specUpMaterials, stored['specup-materials']]), '[{},{},"{}"]');
+console.log('meso text and price overrides: OK');
