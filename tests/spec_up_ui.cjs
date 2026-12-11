@@ -12,8 +12,9 @@ const pricing = JSON.parse(execFileSync(python, ['-c',
 
 const stored = {};
 let factory;
+const doc = { addEventListener: (_name, callback) => callback(), body: { style: {} }, activeElement: null };
 vm.runInNewContext(fs.readFileSync('app/static/js/app.js', 'utf8'), {
-    document: { addEventListener: (_name, callback) => callback() },
+    document: doc,
     Alpine: { data: (_name, callback) => { factory = callback; } },
     window: { MECULATOR_PRICING: pricing },
     localStorage: { setItem(key, value) { stored[key] = value; }, getItem(key) { return stored[key] ?? null; } },
@@ -250,3 +251,14 @@ stored.favorites = '{"broken": 1}';
 reopened.loadFavorites();
 assert.equal(reopened.favorites.length, 0);  // 저장값이 깨져 있으면 빈 목록
 console.log('favorites are kept in the browser, up to 10: OK');
+
+// 대화창이 열리면 뒤 화면을 끄고(inert) 스크롤을 잠그며, 닫히면 열기 전 자리로 초점을 돌려줍니다
+let refocused = 0;
+doc.activeElement = { focus: () => { refocused += 1; } };
+app.$root = {};
+app.$nextTick = () => {};  // 창 안으로 초점을 옮기는 부분은 실제 화면이 있어야 해서 여기서는 보지 않습니다
+app.modalChanged(true);
+assert.equal(JSON.stringify([app.$root.inert, doc.body.style.overflow, refocused]), JSON.stringify([true, 'hidden', 0]));
+app.modalChanged(false);
+assert.equal(JSON.stringify([app.$root.inert, doc.body.style.overflow, refocused]), JSON.stringify([false, '', 1]));
+console.log('dialogs lock the page behind them and give focus back: OK');

@@ -112,6 +112,8 @@ document.addEventListener('alpine:init', () => {
         showHelp: false,
         helpTab: 'guide',
         showDetail: false,
+        planOpen: false,     // 예산 계획 창 (_spec_up.html). 창 3개가 뒤 화면을 함께 잠그도록 여기 둡니다 (modalChanged)
+        modalOpener: null,   // 창을 열기 직전에 초점이 있던 요소
         showPowerNote: false,
         selectedItem: null,
         labelMap: {
@@ -1023,7 +1025,22 @@ document.addEventListener('alpine:init', () => {
             this.loadFavorites();
             // 상세 시트는 휴대폰 뒤로가기로 닫힙니다. 열 때 기록을 하나 쌓고, 뒤로가기(popstate)에 닫습니다.
             window.addEventListener('popstate', () => { this.showDetail = false; });
-            this.$watch('showDetail', open => { document.body.style.overflow = open ? 'hidden' : ''; });
+            this.$watch('showDetail || showHelp || planOpen', open => this.modalChanged(open));
+        },
+
+        // 창(아이템 상세 · 검진 안내 · 예산 계획)이 열리고 닫힐 때. 창은 x-teleport 로 body 에 그려 $root 밖에 있습니다.
+        // 열린 동안 뒤 화면은 스크롤을 잠그고 inert 로 꺼서 Tab 초점이 창 안에만 머뭅니다
+        // (Pines modal 의 x-trap.inert.noscroll 이 하는 일을 플러그인 없이 브라우저 기능으로).
+        modalChanged(open) {
+            document.body.style.overflow = open ? 'hidden' : '';
+            this.$root.inert = open;
+            if (!open) return this.modalOpener?.focus?.({ preventScroll: true });  // 닫으면 열기 전 자리로
+            this.modalOpener = document.activeElement;
+            // x-show 는 갱신 중에 건 requestAnimationFrame 에서 보이게 하므로, 갱신이 끝난 뒤에 건 것이라야 그다음에 옵니다
+            this.$nextTick(() => requestAnimationFrame(() => {
+                const dialog = [...document.querySelectorAll('[role="dialog"]')].find(el => el.getClientRects().length);
+                (dialog?.querySelector('[data-autofocus]') || dialog)?.focus({ preventScroll: true });
+            }));
         },
 
         openItemDetail(item) {
