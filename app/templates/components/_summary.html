@@ -1,13 +1,13 @@
 {# 즐겨찾기 버튼: 닉네임만 이 브라우저에 저장합니다 (app.js toggleFavorite). 폰은 프로필 줄(닉네임 자리가 좁아 별만), PC 는 제목 오른쪽 #}
 {% macro favorite_button() %}
 <button type="button" x-show="report" @click="toggleFavorite(report?.character)" :aria-pressed="favorites.includes(report?.character)" aria-label="즐겨찾기"
-        class="shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold normal-case tracking-normal shadow-sm transition-colors"
+        class="ui-chip ui-focus rounded-full shrink-0 gap-1 px-3 py-1.5 normal-case tracking-normal shadow-sm transition-colors"
         :class="favorites.includes(report?.character) ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-neutral-300 bg-white text-neutral-600 hover:border-amber-300 hover:text-amber-600'">
     <span class="text-base leading-none text-amber-400" x-text="favorites.includes(report?.character) ? '★' : '☆'"></span>
     <span class="hidden md:inline" x-text="favorites.includes(report?.character) ? '즐겨찾기 해제' : '즐겨찾기'"></span>
 </button>
 {% endmacro %}
-<div class="bg-white rounded-lg shadow-sm mb-4 md:mb-6 relative overflow-hidden border border-neutral-200/60">
+<div class="ui-card mb-4 md:mb-6 relative overflow-hidden">
     <div class="flex flex-col md:flex-row">
         <!-- 큰 캐릭터 영역은 데스크톱만. 모바일은 아래 한 줄 프로필의 썸네일로 대신합니다. -->
         <div class="hidden w-full md:w-[22%] bg-neutral-50 md:flex flex-col items-center justify-center p-4 border-b md:border-b-0 md:border-r border-neutral-100 relative overflow-hidden min-h-[150px] md:min-h-[220px]">
@@ -47,7 +47,7 @@
                         <!-- 모바일은 추정·안내 문구를 버튼으로 펼칩니다. 데스크톱은 항상 보입니다. -->
                         <button type="button" x-show="['adjusted', 'unsupported'].includes(report?.combat_power_basis?.status)"
                                 @click="showPowerNote = !showPowerNote" :aria-expanded="showPowerNote"
-                                class="md:hidden mt-1 self-start inline-flex items-center gap-1 text-[11px] font-bold text-neutral-500 border border-neutral-200 rounded-full px-2 py-0.5">
+                                class="ui-chip ui-focus rounded-full md:hidden mt-1 self-start gap-1 px-2 py-0.5 text-[11px] text-neutral-500">
                             <span>ⓘ</span><span x-text="report?.combat_power_basis?.status === 'adjusted' ? '최적 프리셋 추정' : '추정 생략'"></span>
                         </button>
                         <div class="flex-col md:items-end" :class="showPowerNote ? 'flex' : 'hidden md:flex'">

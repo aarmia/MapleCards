@@ -1,9 +1,9 @@
-<!-- 창 3개(상세 · 안내 · 예산 계획)의 틀은 Pines UI(MIT, © DevDojo)의 modal 입니다: body 로 옮겨 그리고, 배경과 창이 따로 나타나고 사라집니다.
-     Pines 가 쓰는 x-trap(초점 가두기) 플러그인 대신 app.js modalChanged 가 뒤 화면을 inert 로 끕니다. -->
+<!-- 창 3개(상세 · 안내 · 예산 계획)는 틀이 같습니다 (base.html 의 .ui-modal): body 로 옮겨 그리고, 배경과 창이 따로 나타나고 사라집니다.
+     Pines modal 이 쓰는 x-trap(초점 가두기) 플러그인 대신 app.js modalChanged 가 뒤 화면을 inert 로 끕니다. -->
 <!-- 상세: 모바일은 아래에서 올라오는 시트, 데스크톱은 가운데 창. 뒤로가기·Esc·바깥 클릭으로 닫힙니다. -->
 <template x-teleport="body">
 <div x-show="showDetail" x-cloak @keydown.escape.window="closeDetail()" class="fixed inset-0 z-[110] flex items-end md:items-center justify-center p-0 md:p-4">
-    <div x-show="showDetail" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="ease-in duration-300" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" @click="closeDetail()" class="absolute inset-0 w-full h-full bg-black/70"></div>
+    <div x-show="showDetail" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="ease-in duration-300" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" @click="closeDetail()" class="ui-modal-backdrop bg-black/70"></div>
     <div x-show="showDetail" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-16 md:translate-y-8 md:scale-95" x-transition:enter-end="opacity-100 translate-y-0 md:scale-100"
          x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 md:scale-100" x-transition:leave-end="opacity-0 translate-y-16 md:translate-y-8 md:scale-95"
          role="dialog" aria-modal="true" :aria-label="selectedItem?.name" tabindex="-1"
@@ -26,7 +26,7 @@
             <div class="md:hidden text-right shrink-0" x-show="selectedItem?.scored !== false">
                 <span class="block text-lg font-bold text-blue-300 leading-none tabular-nums" x-text="selectedItem?.total_score + '%p'"></span>
             </div>
-            <button type="button" @click="closeDetail()" aria-label="닫기" class="flex justify-center items-center w-10 h-10 -mr-1 md:mr-0 shrink-0 text-neutral-300 rounded-full transition-colors hover:text-white hover:bg-neutral-600">
+            <button type="button" @click="closeDetail()" aria-label="닫기" class="ui-close -mr-1 md:mr-0 text-neutral-300 hover:text-white hover:bg-neutral-600 focus-visible:ring-neutral-300">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -167,29 +167,29 @@
 
 <template x-teleport="body">
 <div x-show="showHelp" x-cloak @keydown.escape.window="showHelp = false" class="fixed inset-0 z-[120] flex items-center justify-center p-4">
-    <div x-show="showHelp" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="ease-in duration-300" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" @click="showHelp = false" class="absolute inset-0 w-full h-full bg-black/40"></div>
+    <div x-show="showHelp" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="ease-in duration-300" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" @click="showHelp = false" class="ui-modal-backdrop"></div>
     <div x-show="showHelp" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
          x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
          role="dialog" aria-modal="true" aria-label="검진 안내" tabindex="-1"
-         class="relative bg-white rounded-lg shadow-2xl max-w-2xl w-full border border-neutral-200 overflow-hidden flex flex-col max-h-[85vh] focus:outline-none">
+         class="ui-modal max-w-2xl">
 
         <div class="px-5 py-4 md:p-6 border-b border-neutral-100 flex items-center justify-between">
             <h2 class="text-lg font-bold text-neutral-900">🔬 Meculator 검진 안내</h2>
-            <button type="button" @click="showHelp = false" aria-label="닫기" class="flex justify-center items-center w-10 h-10 shrink-0 text-gray-600 rounded-full hover:text-gray-800 hover:bg-gray-100">
+            <button type="button" @click="showHelp = false" aria-label="닫기" class="ui-close">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
 
-        <!-- 탭 3개: 장비창/스펙업 탭(index.html view_tabs)과 같은 Pines tabs 모양. 선택 표시는 한 칸씩 옮깁니다 -->
+        <!-- 탭 3개: 장비창/스펙업 탭(index.html view_tabs)과 같은 모양. 선택 표시는 한 칸씩 옮깁니다 -->
         <div class="px-5 md:px-6 py-3 border-b border-neutral-100">
-            <div class="relative grid grid-cols-3 items-center w-full h-10 p-1 text-neutral-500 bg-neutral-100 rounded-lg select-none">
+            <div class="ui-tabs grid-cols-3 h-10">
                 <template x-for="tab in [['guide', '이용 가이드'], ['score', '점수 산정 방식'], ['color', '옵션 색상 의미']]" :key="tab[0]">
                     <button type="button" @click="helpTab = tab[0]" :aria-pressed="helpTab === tab[0]"
-                            class="relative z-20 inline-flex items-center justify-center w-full h-8 min-w-0 px-1 text-[12px] md:text-sm font-bold transition-colors rounded-md cursor-pointer whitespace-nowrap"
+                            class="ui-tab h-8 min-w-0 px-1 text-[12px] md:text-sm"
                             :class="helpTab === tab[0] ? 'text-neutral-900' : 'hover:text-neutral-700'" x-text="tab[1]"></button>
                 </template>
-                <div class="absolute inset-y-1 left-1 z-10 w-[calc((100%-0.5rem)/3)] transition-transform duration-300 ease-out motion-reduce:transition-none"
-                     :style="{ transform: 'translateX(' + ['guide', 'score', 'color'].indexOf(helpTab) * 100 + '%)' }"><div class="w-full h-full bg-white rounded-md shadow-sm"></div></div>
+                <div class="ui-tab-marker w-[calc((100%-0.5rem)/3)]"
+                     :style="{ transform: 'translateX(' + ['guide', 'score', 'color'].indexOf(helpTab) * 100 + '%)' }"></div>
             </div>
         </div>
 
@@ -276,7 +276,7 @@
         </div>
 
         <div class="px-5 py-4 md:px-6 border-t border-neutral-100">
-            <button type="button" @click="showHelp = false" class="inline-flex items-center justify-center w-full px-4 py-3 text-sm font-bold tracking-wide text-white transition-colors duration-200 rounded-md bg-neutral-950 hover:bg-neutral-900 focus:ring-2 focus:ring-offset-2 focus:ring-neutral-900 focus:outline-none">확인했습니다</button>
+            <button type="button" @click="showHelp = false" class="ui-btn ui-btn-dark w-full px-4 py-3">확인했습니다</button>
         </div>
     </div>
 </div>

@@ -50,6 +50,7 @@
 - **CSS Framework**: Tailwind CSS (Medical Grid UI)
 - **JS Framework**: Alpine.js (Reactive Data Binding)
 - **Design Concept**: Clean White & Blue (Medical Report Style)
+- **Design System**: [Pines UI](https://github.com/thedevdojo/pines)(MIT, © DevDojo) 요소의 모양을 가져와 `app/templates/base.html` 의 `.ui-*` 클래스 한 곳에 모아 씁니다. 버튼·입력칸·카드·탭·창의 모양은 거기만 고치면 됩니다
 
 ### API
 - **Nexon Open API**: 캐릭터 정보 및 장비 데이터 수집

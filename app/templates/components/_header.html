@@ -4,18 +4,17 @@
         <div @click="reset()" class="cursor-pointer transition-layout group relative" :class="report ? 'w-48 md:w-56' : 'w-72 md:w-96 mb-3'">
             <img src="/static/images/logo.webp" width="864" height="470" alt="MECULATOR Logo" class="w-full h-auto drop-shadow-sm group-hover:opacity-80 transition-opacity">
         </div>
-        <button type="button" @click="showHelp = true; helpTab = 'guide'" aria-label="검진 안내 열기" class="ml-2 mt-1 inline-flex items-center justify-center w-10 h-10 transition-colors duration-200 bg-white border rounded-md text-neutral-600 hover:text-neutral-800 border-neutral-200 hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-200/60">
+        <button type="button" @click="showHelp = true; helpTab = 'guide'" aria-label="검진 안내 열기" class="ui-btn ui-btn-outline ml-2 mt-1 w-10 h-10">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
         </button>
     </div>
 
     <div class="w-full" :class="report ? 'md:w-[36rem]' : ''">
-        <!-- 검색창·검진 버튼·즐겨찾기 칩은 Pines UI(MIT, © DevDojo)의 text-input · button · badge 모양입니다.
-             글자는 Pines 의 text-sm 대신 text-base: 16px 보다 작으면 iOS 가 입력할 때 화면을 확대합니다 -->
+        <!-- 입력칸 글자는 text-base: 16px 보다 작으면 iOS 가 입력할 때 화면을 확대합니다 -->
         <div class="flex w-full gap-2">
-            <input x-model="nickname" @keyup.enter="fetchReport()" type="text" maxlength="12" aria-label="캐릭터 닉네임" placeholder="캐릭터 닉네임 입력" class="flex-1 min-w-0 px-3 py-2 text-base bg-white border rounded-md border-neutral-300 placeholder:text-neutral-500 focus:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-400" :class="report ? 'h-10' : 'h-12'">
+            <input x-model="nickname" @keyup.enter="fetchReport()" type="text" maxlength="12" aria-label="캐릭터 닉네임" placeholder="캐릭터 닉네임 입력" class="ui-input flex-1 min-w-0 px-3 py-2 text-base" :class="report ? 'h-10' : 'h-12'">
             <!-- 입력칸이 기본 폭 아래로 줄지 않으면 버튼이 상자 밖으로 밀리고 두 줄이 되므로, 입력칸은 min-w-0 · 버튼은 줄지 않게 -->
-            <button type="button" @click="fetchReport()" class="shrink-0 whitespace-nowrap inline-flex items-center justify-center px-4 md:px-6 text-sm font-bold tracking-wide text-white transition-colors duration-200 bg-blue-600 rounded-md hover:bg-blue-700 focus:ring-2 focus:ring-offset-2 focus:ring-blue-700 focus:outline-none min-w-[88px] md:min-w-[100px]">
+            <button type="button" @click="fetchReport()" class="ui-btn ui-btn-primary shrink-0 whitespace-nowrap px-4 md:px-6 min-w-[88px] md:min-w-[100px]">
                 <span x-show="!loading" x-text="report ? '재검진' : '검진 시작'"></span>
                 <span x-show="loading" class="animate-spin inline-block">⏳</span>
             </button>
@@ -25,15 +24,15 @@
              비어 있어도 한 줄 높이를 잡아 두고 검색창을 위쪽에 맞춰서(md:items-start), 추가해도 검색창이 움직이지 않습니다 -->
         <div class="mt-2 min-h-[30px] flex flex-wrap items-center gap-1.5" :class="report ? '' : 'justify-center'">
             <template x-for="name in favorites" :key="name">
-                <span class="inline-flex items-center rounded-full border border-neutral-300 bg-white text-xs font-semibold text-neutral-700">
-                    <button type="button" @click="nickname = name; fetchReport()" class="pl-3 pr-1 py-1.5 hover:text-blue-600" x-text="name"></button>
-                    <button type="button" @click="toggleFavorite(name)" :aria-label="name + ' 즐겨찾기 삭제'" class="pl-1 pr-2.5 py-1.5 text-neutral-400 hover:text-rose-500">✕</button>
+                <span class="ui-chip">
+                    <button type="button" @click="nickname = name; fetchReport()" class="ui-focus rounded-full pl-3 pr-1 py-1.5 hover:text-blue-600" x-text="name"></button>
+                    <button type="button" @click="toggleFavorite(name)" :aria-label="name + ' 즐겨찾기 삭제'" class="ui-focus rounded-full pl-1 pr-2.5 py-1.5 text-neutral-400 hover:text-rose-500">✕</button>
                 </span>
             </template>
             <p x-cloak x-show="favoritesFull" role="alert" class="w-full text-xs font-bold text-rose-600 break-keep">즐겨찾기는 10개까지 저장할 수 있습니다. 하나를 지운 뒤 추가해 주세요.</p>
         </div>
 
-        <div x-cloak x-show="loading" class="mt-4 rounded-lg border border-blue-100 bg-white p-5 shadow-sm animate-fade-in">
+        <div x-cloak x-show="loading" class="ui-card mt-4 p-5 animate-fade-in">
             <div x-show="loadingStage === 'waiting'" class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
                 <p class="text-xs font-bold">서버가 혼잡하여 진단 순서를 기다리고 있습니다.</p>
                 <p class="mt-1 text-[11px]" x-text="queuePosition ? '현재 대기 순서: ' + queuePosition + '번째' + (queueEstimatedWait ? ' · 약 ' + Math.ceil(queueEstimatedWait) + '초' : '') : '잠시만 기다려주세요.'"></p>
