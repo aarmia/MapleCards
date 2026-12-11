@@ -16,7 +16,7 @@
             <!-- 입력칸이 기본 폭 아래로 줄지 않으면 버튼이 상자 밖으로 밀리고 두 줄이 되므로, 입력칸은 min-w-0 · 버튼은 줄지 않게 -->
             <button type="button" @click="fetchReport()" class="ui-btn ui-btn-primary shrink-0 whitespace-nowrap px-4 md:px-6 min-w-[88px] md:min-w-[100px]">
                 <span x-show="!loading" x-text="report ? '재검진' : '검진 시작'"></span>
-                <span x-show="loading" class="animate-spin inline-block">⏳</span>
+                <svg x-show="loading" class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg><span x-show="loading" class="sr-only">검진 중</span>
             </button>
         </div>
 
@@ -26,16 +26,25 @@
             <template x-for="name in favorites" :key="name">
                 <span class="ui-chip">
                     <button type="button" @click="nickname = name; fetchReport()" class="ui-focus rounded-full pl-3 pr-1 py-1.5 hover:text-blue-600" x-text="name"></button>
-                    <button type="button" @click="toggleFavorite(name)" :aria-label="name + ' 즐겨찾기 삭제'" class="ui-focus rounded-full pl-1 pr-2.5 py-1.5 text-neutral-400 hover:text-rose-500">✕</button>
+                    <button type="button" @click="toggleFavorite(name)" :aria-label="name + ' 즐겨찾기 삭제'" class="ui-focus rounded-full pl-1 pr-2.5 py-1.5 text-neutral-500 hover:text-rose-500">✕</button>
                 </span>
             </template>
-            <p x-cloak x-show="favoritesFull" role="alert" class="w-full text-xs font-bold text-rose-600 break-keep">즐겨찾기는 10개까지 저장할 수 있습니다. 하나를 지운 뒤 추가해 주세요.</p>
+            <p x-cloak x-show="favoritesFull" role="alert" class="w-full text-xs font-medium text-rose-600 break-keep">즐겨찾기는 10개까지 저장할 수 있습니다. 하나를 지운 뒤 추가해 주세요.</p>
         </div>
 
+        <!-- 첫 화면: 무엇을 해 주는 도구인지 세 칸으로. 검진을 시작하면 사라집니다 -->
+        <ul x-show="!report && !loading && !errorMessage" class="mt-8 grid gap-2 sm:grid-cols-3 text-left">
+            {% for title, text in [("장비 진단", "부위마다 만점 대비 달성률과 랭크를 보여 줍니다."), ("스펙업 추천", "100억 메소당 최종뎀이 많이 오르는 강화부터 알려 줍니다."), ("예산 계획", "보유 메소 안에서 할 수 있는 강화만 골라 줍니다.")] %}
+            <li class="ui-card px-4 py-3">
+                <p class="text-sm font-bold text-neutral-900">{{ title }}</p>
+                <p class="mt-0.5 text-xs font-medium text-neutral-500 leading-relaxed break-keep">{{ text }}</p>
+            </li>
+            {% endfor %}
+        </ul>
         <div x-cloak x-show="loading" class="ui-card mt-4 p-5 animate-fade-in">
             <div x-show="loadingStage === 'waiting'" class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
                 <p class="text-xs font-bold">서버가 혼잡하여 진단 순서를 기다리고 있습니다.</p>
-                <p class="mt-1 text-[11px]" x-text="queuePosition ? '현재 대기 순서: ' + queuePosition + '번째' + (queueEstimatedWait ? ' · 약 ' + Math.ceil(queueEstimatedWait) + '초' : '') : '잠시만 기다려주세요.'"></p>
+                <p class="mt-1 text-xs" x-text="queuePosition ? '현재 대기 순서: ' + queuePosition + '번째' + (queueEstimatedWait ? ' · 약 ' + Math.ceil(queueEstimatedWait) + '초' : '') : '잠시만 기다려주세요.'"></p>
             </div>
 
             <div class="grid grid-cols-3 gap-2">
@@ -45,15 +54,15 @@
                     {key: 'analysis', number: 3, label: '결과 생성'}
                 ]" :key="step.key">
                     <div class="rounded-md border px-3 py-3 text-center transition-all"
-                         :class="loadingStage === step.key ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-sm' : 'border-neutral-100 bg-neutral-50 text-neutral-400'">
-                        <div class="mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold"
+                         :class="loadingStage === step.key ? 'border-blue-500 bg-blue-50 text-blue-700 shadow-sm' : 'border-neutral-100 bg-neutral-50 text-neutral-500'">
+                        <div class="mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
                              :class="loadingStage === step.key ? 'bg-blue-600 text-white' : 'bg-neutral-200 text-neutral-500'"
                              x-text="step.number"></div>
-                        <p class="text-[10px] font-bold" x-text="step.label"></p>
+                        <p class="text-xs font-medium" x-text="step.label"></p>
                     </div>
                 </template>
             </div>
-            <p class="mt-3 text-center text-[11px] font-bold text-neutral-500"
+            <p class="mt-3 text-center text-xs font-medium text-neutral-500"
                x-text="loadingStage === 'waiting' ? '요청 가능 시 자동으로 시작됩니다.' : loadingStage === 'character' ? '닉네임과 캐릭터 정보를 확인하고 있습니다.' : loadingStage === 'equipment' ? '착용 장비와 스탯 정보를 불러오고 있습니다.' : '점수를 계산하고 진단서를 만들고 있습니다.'"></p>
         </div>
 
@@ -62,7 +71,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="absolute left-4 top-4 h-4 w-4 text-red-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v4m0 4h.01M10.29 3.86l-7.55 13.09A2 2 0 004.47 20h15.06a2 2 0 001.73-3.05L13.71 3.86a2 2 0 00-3.42 0z" />
             </svg>
-            <p class="text-[11px] font-bold uppercase tracking-wider text-red-600" x-text="errorStatus ? 'Lookup Error · ' + errorStatus : 'Lookup Error'"></p>
+            <p class="text-xs font-medium text-red-600" x-text="errorStatus ? '조회 오류 · ' + errorStatus : '조회 오류'"></p>
             <h5 class="mt-1 font-bold leading-snug tracking-tight break-keep" x-text="errorMessage"></h5>
             <div class="mt-1 text-sm leading-relaxed text-neutral-600 break-keep" x-text="getErrorHint()"></div>
         </div>

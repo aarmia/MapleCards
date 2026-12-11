@@ -33,7 +33,7 @@
     <style type="text/tailwindcss">
         @layer components {
             .ui-card { @apply bg-white border border-neutral-200 rounded-lg shadow-sm; }
-            .ui-btn { @apply inline-flex items-center justify-center rounded-md text-sm font-medium tracking-wide transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-60; }
+            .ui-btn { @apply inline-flex items-center justify-center rounded-md text-sm font-medium tracking-wide transition duration-200 active:scale-[0.98] motion-reduce:active:scale-100 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-60; }
             .ui-btn-primary { @apply text-white bg-blue-600 hover:bg-blue-700 focus:ring-blue-700; }
             .ui-btn-success { @apply text-white bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-700; }
             .ui-btn-dark { @apply text-white bg-neutral-950 hover:bg-neutral-900 focus:ring-neutral-900; }

@@ -4,9 +4,9 @@
 {% macro view_tabs(extra_class) %}
 <div class="{{ extra_class }}">
     <div class="ui-tabs md:w-auto md:inline-grid grid-cols-2 h-11 md:h-10 bg-neutral-200/70">
-        <template x-for="mode in [['equip', '🧰 장비창', '🧰 장비창'], ['spec', '🚀 스펙업 추천', '🚀 스펙업']]" :key="mode[0]">
+        <template x-for="mode in [['equip', '장비창', '장비창'], ['spec', '스펙업 추천', '스펙업']]" :key="mode[0]">
             <button type="button" @click="setViewMode(mode[0])" :aria-pressed="viewMode === mode[0]"
-                    class="ui-tab h-9 md:h-8 px-3 md:px-4 text-[13px] md:text-sm"
+                    class="ui-tab h-9 md:h-8 px-3 md:px-4 text-sm"
                     :class="viewMode === mode[0] ? 'text-neutral-900' : 'hover:text-neutral-700'">
                 <span class="hidden md:inline" x-text="mode[1]"></span><span class="md:hidden" x-text="mode[2]"></span>
             </button>
