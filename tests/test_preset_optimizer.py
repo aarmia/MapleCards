@@ -89,6 +89,8 @@ class PresetOptimizerTests(unittest.TestCase):
 
     def test_empty_saved_slots_stay_current(self):
         groups = group_candidates({})
+        # 어빌리티 고정 스탯은 스탯% 가 붙지 않는 쪽 (character_profile 과 같은 규칙)
+        self.assertEqual({key: exempt for key, exempt, _, _ in groups}["ability"], True)
         self.assertTrue(all(not saved for _, _, _, saved in groups))
 
     def test_missing_boss_stats_do_not_claim_optimization(self):

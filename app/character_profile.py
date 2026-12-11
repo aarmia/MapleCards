@@ -72,11 +72,15 @@ def _symbol_stat(data, names) -> float:
     return sum(_number(symbol.get(f"symbol_{name.lower()}")) for symbol in (data or {}).get("symbol") or [] for name in names)
 
 
-def _hyper_stat(data, names) -> tuple[float, float]:
+def hyper_rows(data) -> list:
+    """지금 적용 중인 하이퍼스탯 프리셋의 줄. 번호가 없으면 1번 (preset_optimizer · crit_damage 도 이 규칙)"""
     data = data or {}
-    preset = data.get(f"hyper_stat_preset_{data.get('use_preset_no') or 1}") or []
+    return data.get(f"hyper_stat_preset_{data.get('use_preset_no') or 1}") or []
+
+
+def _hyper_stat(data, names) -> tuple[float, float]:
     flat = pct = 0.0
-    for entry in preset:
+    for entry in hyper_rows(data):
         level = _number(entry.get("stat_level"))
         if level <= 0:
             continue

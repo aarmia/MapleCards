@@ -47,7 +47,7 @@
     <p x-show="!specActions.length && planned" class="ui-card text-sm text-neutral-500 p-4">이 메소 안에서 할 수 있는 추천이 없습니다. 예산을 늘리거나 지우면 추천이 보입니다.</p>
     <p x-show="!specActions.length && !planned" class="ui-card text-sm text-neutral-500 p-4">추천할 강화가 없습니다. 무기는 소울 증폭만, 보조무기·엠블렘·일반 특수 장비는 미지원이며, 시드링은 리레·컨티 4→5·5→6레벨만 지원합니다.</p>
 
-    <template x-for="(action, index) in specActions.slice(0, planned ? specActions.length : specUpCount(specActions.length))" :key="action.item.slot + action.axis + (action.variant || '') + (action.target_star || '') + (action.after_chain || '')">
+    <template x-for="(action, index) in specActions.slice(0, planned ? specActions.length : specUpCount(specActions.length))" :key="action.item.slot + action.axis + (action.variant || '') + (action.target_star || '') + (action.after_chain || '') + (action.slots?.length || '') + (action.price_item?.name || '')">
         <div class="ui-card p-4 md:p-5 animate-fade-in">
             <div class="flex flex-wrap md:flex-nowrap items-start gap-3">
                 <div x-show="!(action.swaps?.length > 1)" @click="action.item.symbol || openItemDetail(action.item)" class="relative p-1.5 rounded-lg cursor-pointer hover:scale-110 transition-transform active:scale-95 shrink-0"

@@ -1,7 +1,7 @@
 import math
 import re
 
-from app.potential import StatContext, analyze_lines, convert_line, reference_context, score_detail, secondary_names
+from app.potential import StatContext, analyze_lines, convert_line, reference_context, score_detail
 from app.scoring_config import CLASSES, SCORING
 
 
@@ -100,76 +100,15 @@ def _context_add_rows(add_option: dict, context: StatContext) -> list[tuple[str,
 
 def add_option_entries(add_option: dict, class_name: str, main_stat: str | None = None, context: StatContext | None = None) -> list[dict]:
     """calculate_item_score 의 급수를 줄별로 나눈 근거. 값의 합은 calculate_item_score 와 같습니다 (화면 표시용)."""
-    if context is not None:
-        return [{"option": text, "value": round(grade, 2), "rule": rule} for text, grade, rule in _context_add_rows(add_option, context)]
-    main_stat = main_stat or get_main_stat(class_name)
-    grade = SCORING.add_option.grade
-    labels = {"str": "STR", "dex": "DEX", "int": "INT", "luk": "LUK", "max_hp": "최대 HP"}
-
-    def num(key):
-        return int(add_option.get(key, 0) or 0)
-
-    entries = []
-
-    def add(option, value, rule):
-        if value:
-            entries.append({"option": option, "value": round(value, 2), "rule": rule})
-
-    if main_stat == "all_stat":
-        for key in ("str", "dex", "luk"):
-            add(f"{labels[key]} +{num(key)}", num(key), "주스탯")
-        add(f"올스탯 +{num('all_stat')}%", num("all_stat") * grade.all_stat_pct_all_stat, f"올스탯% × {grade.all_stat_pct_all_stat:g}")
-        add(f"공격력 +{num('attack_power')}", num("attack_power") * grade.attack_all_stat, f"공격력 × {grade.attack_all_stat:g}")
-        return entries
-    if main_stat == "hp":
-        add(f"최대 HP +{num('max_hp')}", num("max_hp"), "주스탯")
-        add(f"공격력 +{num('attack_power')}", num("attack_power") * grade.attack_hp, f"공격력 × {grade.attack_hp:g}")
-    elif main_stat == "int":
-        add(f"INT +{num('int')}", num("int"), "주스탯")
-        add(f"올스탯 +{num('all_stat')}%", num("all_stat") * grade.all_stat_pct_default, f"올스탯% × {grade.all_stat_pct_default:g}")
-        add(f"마력 +{num('magic_power')}", num("magic_power") * grade.magic_int, f"마력 × {grade.magic_int:g}")
-    else:
-        add(f"{labels[main_stat]} +{num(main_stat)}", num(main_stat), "주스탯")
-        add(f"올스탯 +{num('all_stat')}%", num("all_stat") * grade.all_stat_pct_default, f"올스탯% × {grade.all_stat_pct_default:g}")
-        add(f"공격력 +{num('attack_power')}", num("attack_power") * grade.attack_default, f"공격력 × {grade.attack_default:g}")
-    for name in secondary_names(class_name, main_stat):
-        add(f"{name} +{num(name.lower())}", num(name.lower()) / grade.sub_stat_divisor, f"부스탯 ÷ {grade.sub_stat_divisor:g}")
-    return entries
+    context = context or reference_context(class_name, main_stat or get_main_stat(class_name))
+    return [{"option": text, "value": round(grade, 2), "rule": rule} for text, grade, rule in _context_add_rows(add_option, context)]
 
 
 def calculate_item_score(add_option: dict, class_name: str, main_stat: str | None = None, context: StatContext | None = None) -> float:
-    """추가옵션 급수 (고정 주스탯 1 = 1급).
+    """추가옵션 급수 (고정 주스탯 1 = 1급). 공/마·올스탯%·부스탯 계수는 context(없으면 기준 캐릭터)의 잠재 환산 효율입니다."""
+    context = context or reference_context(class_name, main_stat or get_main_stat(class_name))
+    return sum(grade for _, grade, _ in _context_add_rows(add_option, context))
 
-    context 가 있으면 공/마·올스탯%·부스탯 계수를 그 캐릭터의 잠재 환산 효율로 씁니다(_context_add_rows).
-    없으면(단독 호출) scoring.toml add_option.grade 의 고정 계수: 주스탯 + 올스탯% × 10 + 공 × 4 + 부스탯 ÷ 10.
-    """
-    if context is not None:
-        return sum(grade for _, grade, _ in _context_add_rows(add_option, context))
-    main_stat = main_stat or get_main_stat(class_name)
-    grade = SCORING.add_option.grade
-
-    all_stat_pct = int(add_option.get("all_stat", 0))
-    attack_pwr = int(add_option.get("attack_power", 0))
-    magic_pwr = int(add_option.get("magic_power", 0))
-    # 부스탯은 ÷ sub_stat_divisor 로 더합니다 (듀블·섀도어·카데나는 STR·DEX 둘 다)
-    sub_total = sum(int(add_option.get(name.lower(), 0) or 0) for name in secondary_names(class_name, main_stat)) / grade.sub_stat_divisor
-
-    if main_stat == "hp":
-        hp_val = int(add_option.get("max_hp", 0))
-        return hp_val + (attack_pwr * grade.attack_hp) + sub_total
-
-    if main_stat == "all_stat":
-        s_val = int(add_option.get("str", 0))
-        d_val = int(add_option.get("dex", 0))
-        l_val = int(add_option.get("luk", 0))
-        return s_val + d_val + l_val + (all_stat_pct * grade.all_stat_pct_all_stat) + (attack_pwr * grade.attack_all_stat)
-
-    if main_stat == "int":
-        int_val = int(add_option.get("int", 0))
-        return int_val + (all_stat_pct * grade.all_stat_pct_default) + (magic_pwr * grade.magic_int) + sub_total
-
-    stat_val = int(add_option.get(main_stat, 0))
-    return stat_val + (all_stat_pct * grade.all_stat_pct_default) + (attack_pwr * grade.attack_default) + sub_total
 
 def flame_best_add_option(level: int, class_name: str, main_stat: str | None = None, sub_names=(),
                           context: StatContext | None = None) -> dict:

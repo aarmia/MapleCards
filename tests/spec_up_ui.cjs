@@ -11,6 +11,7 @@ const pricing = JSON.parse(execFileSync(python, ['-c',
     { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }));
 
 const stored = {};
+const visits = [];  // 창이 쌓고 되돌린 방문 기록
 let factory;
 const doc = { addEventListener: (_name, callback) => callback(), body: { style: {} }, activeElement: null };
 vm.runInNewContext(fs.readFileSync('app/static/js/app.js', 'utf8'), {
@@ -18,6 +19,7 @@ vm.runInNewContext(fs.readFileSync('app/static/js/app.js', 'utf8'), {
     Alpine: { data: (_name, callback) => { factory = callback; } },
     window: { MECULATOR_PRICING: pricing },
     localStorage: { setItem(key, value) { stored[key] = value; }, getItem(key) { return stored[key] ?? null; } },
+    history: { pushState() { visits.push('push'); }, back() { visits.push('back'); } },
 });
 const app = factory();
 
@@ -261,4 +263,26 @@ app.modalChanged(true);
 assert.equal(JSON.stringify([app.$root.inert, doc.body.style.overflow, refocused]), JSON.stringify([true, 'hidden', 0]));
 app.modalChanged(false);
 assert.equal(JSON.stringify([app.$root.inert, doc.body.style.overflow, refocused]), JSON.stringify([false, '', 1]));
+// 열 때 방문 기록을 하나 쌓아 휴대폰 뒤로가기로 닫히게 하고, 버튼으로 닫으면 그 기록을 되돌립니다
+assert.equal(visits.join(), 'push,back');
+// 뒤로가기로 닫힌 경우(popstate)는 기록이 이미 빠져 있으므로 다시 되돌리지 않습니다
+app.modalChanged(true);
+app.modalInHistory = false;
+app.modalChanged(false);
+assert.equal(visits.join(), 'push,back,push');
 console.log('dialogs lock the page behind them and give focus back: OK');
+
+// 메소 표기와 시세 입력: 화면에만 있는 계산이라 여기서 봅니다
+assert.equal([5e3, 1.5e7, 2.5e10, 1.2345e12].map(v => app.formatMeso(v)).join(' | '), '1만 | 0.1억 | 250억 | 1조 2,345억');
+const typed = { target: { value: '1a2.3.4' } };
+assert.equal(app.cleanPriceInput(typed), '12.34');  // 숫자와 첫 소수점만 남깁니다
+assert.equal(typed.target.value, '12.34');
+assert.equal(['', '.', '1.', '.5', '12'].map(text => app.priceValid(text)).join(), 'false,false,true,true,true');
+// 직접 넣은 시세: 저장 · 잘못된 값은 무시 · 되돌리기 (노작과 재료가 같은 코드)
+const priced = { item: { name: '테스트 반지' }, material: { name: '테스트 연마석' } };
+app.setSpecUpPrice(priced, '12.5'); app.setSpecUpPrice(priced, '-1'); app.setSpecUpPrice(priced, 'abc'); app.setMaterialPrice(priced, '3');
+assert.equal(JSON.stringify([app.specUpPrices, app.specUpMaterials]), '[{"테스트 반지":12.5},{"테스트 연마석":3}]');
+assert.equal(stored['specup-prices'], '{"테스트 반지":12.5}');
+app.resetSpecUpPrice(priced); app.resetMaterialPrice(priced);
+assert.equal(JSON.stringify([app.specUpPrices, app.specUpMaterials, stored['specup-materials']]), '[{},{},"{}"]');
+console.log('meso text and price overrides: OK');

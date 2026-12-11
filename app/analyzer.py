@@ -145,16 +145,6 @@ def evaluate_equipment(items, char_class, char_level, unsupported=None, main_sta
     per_unit = weapon_context.stat_pct_unit    # 유효 스탯 1% = 공 % 단위     → 무기류 공% ÷ per_unit = %p
     damage_total = weapon_context.damage + weapon_context.boss_damage
 
-    def weight_notes():
-        notes = [
-            "점수 = 축마다 주스탯 %p 로 환산한 값의 합 · 테두리 색 = 만점 대비 %",
-            f"추가옵션·스타포스: 급수(고정 주스탯 1 = 1급) × {per_flat:.3g}%p",
-            "윗잠재·에디셔널: 줄마다 유효 스탯% (주스탯 1% = 1%p)",
-            "만점: 기본 옵션 = 그대로 · 주문서 = 횟수 × 최상 주문서 · 추가옵션 = 그 레벨 불꽃 최대 조합 · 스타포스 = 22성 · 잠재 = 캐릭터별 최상 조합 (23성 이상·익셉셔널은 만점을 넘는 가산)",
-        ]
-        notes.extend(context.notes())
-        return notes
-
     def value_fields(axes, raw):
         """%p 점수 필드. axes: 축 → (현재 %p, 만점 %p), raw: 축 → 원래 수치(급수·별·강화 횟수)"""
         axes = {key: axes[key] for key in AXIS_LABEL if axes.get(key) is not None}
@@ -234,7 +224,6 @@ def evaluate_equipment(items, char_class, char_level, unsupported=None, main_sta
                                                "rule": "시드링 효과의 주스탯 %p"}]
                 else:
                     analysis["unsupported"] = [f"{name} Lv.{ring_level}"]
-                notes = ["시드링: 리스트레인트(구간 딜 비중 × 공/마)·컨티뉴어스(상시 보공·공/마) 효과를 주스탯 %p 로 환산, 만렙 효과가 만점"]
             elif part in POTENTIAL.special.add_option_parts:
                 # 훈장·포켓: 환생의 불꽃 급수(캐릭터 효율 계수). 만점은 최상 아이템 레벨(potential.toml [special.best] flame_level)의 불꽃 최대 급수
                 flame_level = POTENTIAL.special.best.raw[part]["flame_level"]
@@ -250,21 +239,16 @@ def evaluate_equipment(items, char_class, char_level, unsupported=None, main_sta
                     pct_axes["base"] = (base_value, base_value)
                 add_entries = [{**entry, "category": "추가옵션"}
                                for entry in add_option_entries(item.get("item_add_option") or {}, char_class, main_stat=main_stat, context=context)]
-                notes = [f"기본 옵션 + 추가옵션 급수 {value:g} × {per_flat:.3g}%p · 추가옵션 만점 = {flame_level}제 불꽃 최대 급수 {benchmark:g}"]
             else:
                 lines, expired = special_lines(item, weapon_context)
                 analysis = analyze_special_lines(lines, weapon_context, char_level)
                 benchmark = best_total(part, weapon_context, char_level)
                 pct_axes["special"] = (analysis["score"], benchmark)  # 이미 유효 스탯%
                 _log_unsupported_options(name, "special", analysis, unsupported)
-                notes = [f"고유 옵션 유효 스탯% 합 · 만점 = 이 캐릭터의 부위 최상({benchmark:.2f}%p)"] + context.notes()
-            if expired:
-                notes.insert(0, "칭호 옵션 적용 기간 만료 · 스탯을 인정하지 않습니다")
             upgrades = exceptional_axis(item, part)
             if upgrades:  # 강화가 없으면 축을 보여주지 않습니다
                 pct_axes["exceptional"] = exceptional_pct(item)
                 raw_axes["exceptional"] = upgrades
-                notes.append(f"익셉셔널: 오른 스탯을 환산한 가산 (현재 {upgrades}회)")
             fields = value_fields(pct_axes, raw_axes)
             evaluate_list.append({
                 "is_wse": False, "is_special": True, "is_noljang": False, "slot": slot, "part": part, "name": name, "icon": icon, "shape_icon": shape_icon, "star": 0, "level": item_req_level,
@@ -283,7 +267,6 @@ def evaluate_equipment(items, char_class, char_level, unsupported=None, main_sta
                     "unrecognized_options": [
                         {"category": "고유 옵션", "option": entry["option"], "reason": entry["reason"]} for entry in analysis["ignored"]
                     ] + [{"category": "고유 옵션", "option": option, "reason": "unsupported"} for option in analysis["unsupported"]],
-                    "weights": notes,
                     "breakdown": fields["breakdown"],
                     "benchmarks": {"special": benchmark},
                 },
@@ -304,9 +287,7 @@ def evaluate_equipment(items, char_class, char_level, unsupported=None, main_sta
         is_superior = special_items.superior_keyword in name
 
         if noljang.star_min <= star <= noljang.star_max and not is_superior and item_req_level <= noljang.max_level:
-            if etc_stats_max > noljang.etc_stat_strong and etc_atk_max > noljang.etc_attack_strong:
-                is_noljang = True
-            elif star_stats_max == 0 and (etc_stats_max > noljang.etc_stat_weak or etc_atk_max > noljang.etc_attack_weak):
+            if star_stats_max == 0 and (etc_stats_max > noljang.etc_stat_weak or etc_atk_max > noljang.etc_attack_weak):
                 is_noljang = True
 
         # 스타포스 %p: 스타포스로 오른 스탯·공/마 ÷ 22성 값 (같은 단위). 놀장·주문서 강화는 스타포스 옵션이 비어 놀장 표로 계산합니다.
@@ -326,7 +307,8 @@ def evaluate_equipment(items, char_class, char_level, unsupported=None, main_sta
             best_star = min(SCORING.starforce.benchmark.benchmark_star, max_starforce(item_req_level, name, is_superior))
             star_bench = starforce_benchmark_option(item_req_level, main_stat, context.sub_names, part) or \
                 starforce_option(item_req_level, best_star, main_stat, context.sub_names, part)
-            if star_bench:
+            # shortcut: 130제 미만은 스타포스가 안 되는 장비(이벤트 반지 등)를 API 로 가릴 수 없어 별이 있는 장비만 축을 만듭니다, 카탈로그에 가능 여부가 생기면 교체
+            if star_bench and (star > 0 or item_req_level >= 130):
                 by_scroll = is_noljang or item.get("starforce_scroll_flag") == "사용"
                 source = noljang_option(item_req_level, star, main_stat, context.sub_names) if by_scroll else item.get("item_starforce_option")
                 star_best = calculate_item_score(star_bench, char_class, main_stat=main_stat, context=context)
@@ -438,9 +420,6 @@ def evaluate_equipment(items, char_class, char_level, unsupported=None, main_sta
                     "recognized_options": recognized_options,
                     "unrecognized_options": unrecognized_options,
                     "add_attack_tier": add_attack_tier,
-                    "weights": weight_notes()
-                    + ([f"무기류: 공격력 1% = 주스탯 {1 / per_unit:.3g}%p · 보공 1% = 공 {weapon_context.boss_per_pct:.3g}%, 만점은 캐릭터별 최상 조합"] if is_weapon else [])
-                    + ([f"익셉셔널: 오른 스탯을 환산한 가산 (현재 {upgrades}회)"] if upgrades else []),
                     "breakdown": fields["breakdown"],
                     "benchmarks": benchmarks,
                 },

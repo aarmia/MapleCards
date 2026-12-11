@@ -3,11 +3,7 @@ import re
 from dataclasses import replace
 
 from app.calculator import get_potential_options
-from app.set_projection import analyze_sets, apply_sets, sum_subs
-
-
-def active_items(items):
-    return [item for item in items if item.get("item_equipment_slot") != "예비 특수 반지"]
+from app.set_projection import active_items, analyze_sets, apply_sets, sum_subs
 
 
 def flat_potential(items, label, level):
@@ -47,7 +43,6 @@ def project_context(current, selected, equipped_items, selected_items, level, se
 
     set_status = "unchanged" if same or names(equipped_items) == names(selected_items) else "unresolved"
     sources = {**selected.sources, "set_projection_status": set_status,
-               "current_set_effects": (set_data or {}).get("set_effect", []),
                "preset_projection": "equipped" if same else "equipment_and_potential",
                "equipped_gear_pct": current.sources.get("gear_pct")}
     if same:

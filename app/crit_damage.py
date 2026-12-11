@@ -7,6 +7,8 @@
 
 import re
 
+from app.character_profile import _ability_texts, _artifact_texts, _union_texts, hyper_rows
+
 _CRIT = re.compile(r"크리티컬 데미지\s*\+?\s*(\d+(?:\.\d+)?)\s*%")
 _GEAR_KEYS = ("soul_option",) + tuple(f"{kind}_option_{n}" for kind in
                                       ("potential", "additional_potential", "soul_potential") for n in (1, 2, 3))
@@ -34,24 +36,20 @@ def _hexa(hexa: dict) -> float:
 
 
 def _hyper(hyper: dict) -> float:
-    preset = (hyper or {}).get("use_preset_no")
-    rows = (hyper or {}).get(f"hyper_stat_preset_{preset}") or []
-    return sum(_crit(row.get("stat_increase")) for row in rows if row.get("stat_type") == "크리티컬 데미지" and row.get("stat_level"))
+    return sum(_crit(row.get("stat_increase")) for row in hyper_rows(hyper) if row.get("stat_type") == "크리티컬 데미지" and row.get("stat_level"))
 
 
 def growth_crit_damage(char_class: str, items: list, extras: dict) -> tuple[float, dict]:
     """현재 착용 상태의 성장 출처 크리티컬 데미지(%)와 출처별 내역. char_class 는 호출 형태를 맞추려고 받습니다."""
     extras = extras or {}
-    union = extras.get("union_raider") or {}
     breakdown = {
         "gear": sum(_crit(item.get(key)) for item in items or [] for key in _GEAR_KEYS),
         "set": sum(_crit(effect.get("set_option")) for s in (extras.get("set_effect") or {}).get("set_effect") or []
                    for effect in s.get("set_effect_info") or []),
         "hyper_stat": _hyper(extras.get("hyper_stat")),
-        "ability": sum(_crit(ability.get("ability_value")) for ability in (extras.get("ability") or {}).get("ability_info") or []),
-        "union": sum(_crit(text) for text in (union.get("union_raider_stat") or [])
-                     + (union.get("union_state_stat", union.get("union_occupied_stat")) or [])),
-        "artifact": sum(_crit(effect.get("name")) for effect in (extras.get("union_artifact") or {}).get("union_artifact_effect") or []),
+        "ability": sum(map(_crit, _ability_texts(extras.get("ability")))),
+        "union": sum(map(_crit, _union_texts(extras.get("union_raider")))),
+        "artifact": sum(map(_crit, _artifact_texts(extras.get("union_artifact")))),
         "hexa_stat": _hexa(extras.get("hexa_stat")),
     }
     breakdown = {key: round(value, 2) for key, value in breakdown.items()}

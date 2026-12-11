@@ -9,7 +9,7 @@ import re
 from dataclasses import replace
 
 from app.calculator import final_stat_float, get_potential_options
-from app.character_profile import _effect_stats, build_stat_context
+from app.character_profile import _effect_stats, build_stat_context, hyper_rows
 from app.damage_index import boss_index
 from app.preset_projection import active_items, project_context
 from app.scoring_config import POTENTIAL
@@ -82,8 +82,7 @@ def group_candidates(extras):
     def hyper_text(rows):
         return [r.get("stat_increase") for r in rows or [] if float(r.get("stat_level") or 0) > 0]
 
-    current = str(hyper.get("use_preset_no") or "current")
-    groups.append(("hyper_stat", True, hyper_text(hyper.get(f"hyper_stat_preset_{current}")),
+    groups.append(("hyper_stat", True, hyper_text(hyper_rows(hyper)),
                    [(str(n), hyper_text(hyper.get(f"hyper_stat_preset_{n}"))) for n in range(1, 4) if hyper.get(f"hyper_stat_preset_{n}")]))
     union = extras.get("union_raider") or {}
     if "union_state_stat" in union:
@@ -106,7 +105,7 @@ def group_candidates(extras):
     def ability_text(d):
         return [r.get("ability_value") for r in d.get("ability_info") or []]
 
-    groups.append(("ability", False, ability_text(ability), [(str(n), ability_text(ability[f"ability_preset_{n}"])) for n in range(1, 4) if (ability.get(f"ability_preset_{n}") or {}).get("ability_info")]))
+    groups.append(("ability", True, ability_text(ability), [(str(n), ability_text(ability[f"ability_preset_{n}"])) for n in range(1, 4) if (ability.get(f"ability_preset_{n}") or {}).get("ability_info")]))
     return groups
 
 

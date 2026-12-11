@@ -85,7 +85,6 @@ _CLASSES_SPEC = {
 _SCORING_SPEC = {
     "scroll": {"weapon": dict, "default": dict, "parts": dict},
     "add_option": {
-        "grade": {k: NUMBER for k in ("all_stat_pct_default", "all_stat_pct_all_stat", "attack_default", "attack_all_stat", "attack_hp", "magic_int", "sub_stat_divisor")},
         "flame": {"max_tier": NUMBER, "bands": list, "other_per_tier": NUMBER},
     },
     "potential": {"excluded_slots": list, "ignored_keywords": list, "stat_keywords": list, "relevant_keywords": dict},
@@ -96,8 +95,8 @@ _SCORING_SPEC = {
         "gain": {k: list for k in ("stat_1_15", "glove_attack_stars", "levels", "stat_16", "attack_16")},
         "weapon": {"low_divisor": NUMBER, "weapon_like_min_attack": NUMBER, "attack_16": list},
     },
-    "noljang": {k: NUMBER for k in ("star_min", "star_max", "max_level", "etc_stat_strong", "etc_attack_strong", "etc_stat_weak", "etc_attack_weak")},
-    "special_items": {"wse_slots": list, "special_parts": list, "secondary_slots": list, "superior_keyword": str,
+    "noljang": {k: NUMBER for k in ("star_min", "star_max", "max_level", "etc_stat_weak", "etc_attack_weak")},
+    "special_items": {"wse_slots": list, "special_parts": list, "superior_keyword": str,
                       "no_add_parts": list, "limited_names": list},
 }
 
@@ -220,7 +219,7 @@ _POTENTIAL_SPEC = {
     "hyper_stat": {"main_stat_per_level": NUMBER},
     "crit_rate": {"zero_threshold": NUMBER, "reinforce_ratio": NUMBER, "reinforce_uptime": NUMBER},
     "weapon": {
-        "boss_defense": NUMBER, "secondary_star_level": NUMBER,
+        "boss_defense": NUMBER,
         "buff": {k: NUMBER for k in ("attack_pct_extra", "boss_damage_extra", "ied_extra_pct")},
         "add_best": {"attack_ratio": list, "attack_tier_ratio": list, "boss_damage_per_tier": NUMBER, "damage_per_tier": NUMBER, "all_stat_per_tier": NUMBER, "lines": NUMBER},
         "best_lines": {
