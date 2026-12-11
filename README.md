@@ -116,8 +116,8 @@ app/
     ├── index.html          # 메인 진단 페이지
     └── components/         # 구성 요소
         ├── _header.html        # 검색창, 즐겨찾기, 로딩 단계, 오류 메시지
-        ├── _summary.html       # 캐릭터 요약, 전투력
-        ├── _overall_review.html
+        ├── _summary.html       # 진단서 머리: 캐릭터, 랭크 판, 전투력 · 지수
+        ├── _overall_review.html # 랭크 판 (_summary.html 안에 들어감)
         ├── _equip_grid.html    # 장비 칸 (인게임 장비창 배치)
         ├── _spec_up.html       # 스펙업 추천 탭, 예산 플랜
         ├── _modals.html        # 아이템 상세, 도움말 모달
