@@ -51,7 +51,7 @@
 - **JS Framework**: Alpine.js (Reactive Data Binding)
 - **Design Concept**: Clean White & Blue (Medical Report Style)
 - **Design System**: [Pines UI](https://github.com/thedevdojo/pines)(MIT, © DevDojo) 요소의 모양을 가져와 `app/templates/base.html` 의 `.ui-*` 클래스 한 곳에 모아 씁니다. 버튼·입력칸·카드·탭·창의 모양은 거기만 고치면 됩니다
-- **Font**: [Pretendard](https://github.com/orioncactus/pretendard)(SIL OFL 1.1) 가변 글꼴. jsDelivr 에서 버전을 고정해 받고 `integrity` 해시로 내용을 확인합니다. 랭크 이름만 Anton(Google Fonts)
+- **Font**: [Pretendard](https://github.com/orioncactus/pretendard)(SIL OFL 1.1) 가변 글꼴. jsDelivr 에서 버전을 고정해 받고 `integrity` 해시로 내용을 확인합니다. 랭크 이름만 Anton(SIL OFL 1.1)이고, 파일을 `static/vendor` 에 두고 직접 서빙
 
 ### API
 - **Nexon Open API**: 캐릭터 정보 및 장비 데이터 수집
@@ -108,9 +108,9 @@ app/
 │   ├── catalog_items.json  # 교체 추천용 아이템 카탈로그 (scripts/collect_catalog.py 로 생성)
 │   └── catalog_sets.json   # 세트 효과 표
 ├── static/
-│   ├── images/             # logo.webp, favicon.ico, items/ (카탈로그 아이템 아이콘)
+│   ├── images/             # logo.webp, og.png (공유 미리보기 1200×630), favicon.ico, items/ (카탈로그 아이템 아이콘)
 │   ├── js/app.js           # Alpine.js 화면 로직, 비용 계산(스타포스 기대 비용 · 시세), 예산 플랜, 즐겨찾기
-│   └── vendor/             # 버전을 고정한 Tailwind · Alpine (CDN 미사용)
+│   └── vendor/             # 버전을 고정한 Tailwind · Alpine · Anton 글꼴과 그 라이선스 (CDN 미사용)
 └── templates/
     ├── base.html           # 공통 레이아웃, 스타일, 스크립트 로드
     ├── index.html          # 메인 진단 페이지
@@ -147,7 +147,7 @@ uv.lock                     # 잠금 파일 (모든 플랫폼 공용)
 1. **환경 변수 설정**: `.env` 파일을 생성하고 넥슨 오픈 API 키를 등록합니다.
    ```text
    NEXON_API_KEY=your_api_key_here
-   # 선택: robots.txt / sitemap.xml에 쓰는 공개 주소 (기본값 https://meculator.onrender.com)
+   # 선택: robots.txt / sitemap.xml / 공유 미리보기에 쓰는 공개 주소 (기본값 https://meculator.onrender.com)
    SITE_URL=https://your-domain.example
    ```
 2. **패키지 설치**: 둘 중 하나를 선택합니다.
@@ -178,7 +178,7 @@ Python 버전은 저장소 루트의 `.python-version`(3.12, CI 와 같은 버�
 | 변수 | 기본값 | 설명 |
 |---|---|---|
 | `NEXON_API_KEY` | 없음 | Nexon Open API 키 (필수) |
-| `SITE_URL` | `https://meculator.onrender.com` | robots.txt / sitemap.xml 에 쓰는 공개 주소 |
+| `SITE_URL` | `https://meculator.onrender.com` | robots.txt / sitemap.xml / 공유 미리보기(og:url · og:image)에 쓰는 공개 주소 |
 | `DIAGNOSIS_CONCURRENCY` | `5` | 동시에 Nexon API를 호출하는 진단 수 |
 | `QUEUE_MAX_WAITING` | `40` | 대기열 상한. 넘치면 503 `QUEUE_FULL` |
 | `QUEUE_WAIT_TIMEOUT` | `8` | 대기열 최대 대기 초. 넘으면 503 `QUEUE_TIMEOUT` |

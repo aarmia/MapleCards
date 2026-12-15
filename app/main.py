@@ -99,7 +99,7 @@ templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 static_dir = os.path.join(BASE_DIR, "static")
 favicon_path = os.path.join(static_dir, "images", "favicon.ico")
 
-# robots.txt / sitemap.xml에 쓰는 공개 주소. 배포 환경에서는 SITE_URL 환경 변수로 덮어쓸 수 있습니다.
+# robots.txt / sitemap.xml / 공유 미리보기(og:url·og:image)에 쓰는 공개 주소. 배포 환경에서는 SITE_URL 환경 변수로 덮어쓸 수 있습니다.
 SITE_URL = os.getenv("SITE_URL", "https://meculator.onrender.com").rstrip("/")
 
 
@@ -116,8 +116,9 @@ APP_JS_VERSION = _static_asset_version(os.path.join(static_dir, "js", "app.js"))
 # 등급·색 컷오프(app/data/grades.toml). 페이지에 심어 두어 진단 전에도 도움말이 같은 값을 보여줍니다.
 GRADES_JSON = json.dumps(GRADES.raw, ensure_ascii=False)
 
-# Python 3.12 는 .webp 를 몰라 로고가 text/plain 으로 나갑니다 (3.13 부터 기본 포함).
+# Python 3.12 는 .webp 와 .woff2 를 몰라 로고가 text/plain, 랭크 글꼴이 application/octet-stream 으로 나갑니다 (.webp 는 3.13 부터 기본 포함).
 mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("font/woff2", ".woff2")
 
 
 class CachedStaticFiles(StaticFiles):
@@ -158,7 +159,8 @@ async def read_root(request: Request):
         request=request,
         name="index.html",
         # 시세: 스타포스·시드링·소울 비용은 화면이 계산합니다. 원격 prices.json 이 있으면 배포 없이 바뀝니다.
-        context={"app_js_version": APP_JS_VERSION, "grades_json": GRADES_JSON, "pricing_json": await pricing_json(settings.prices_url)},
+        context={"app_js_version": APP_JS_VERSION, "grades_json": GRADES_JSON, "pricing_json": await pricing_json(settings.prices_url),
+                 "site_url": SITE_URL},
         headers={"Cache-Control": "no-cache"},
     )
 

@@ -5,12 +5,12 @@ description = "메이플스토리 장비 진단 서비스 (MECULATOR, 장비 딸
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi~=0.115.12",
+    "fastapi~=0.168.1",
     "uvicorn>=0.30,<1.0",
     "gunicorn>=23.0",
     "jinja2>=3.1.6,<4.0",
     "httpx~=0.28.1",
-    "python-dotenv~=1.1.1",
+    "python-dotenv~=1.2.4",
 ]
 
 [dependency-groups]

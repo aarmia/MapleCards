@@ -10,7 +10,13 @@
     <meta name="google-site-verification" content="2fm4LwvSh6Pv-cCyGQlOxVyzFHDmcKSLzIzonyh5F6E" />
     <meta property="og:title" content="메큘레이터 - 내 캐릭터 장비 분석">
     <meta property="og:description" content="실시간 데이터를 바탕으로 최적의 장비 교체 순서를 제안합니다.">
-    <meta property="og:url" content="https://meculator.onrender.com">
+    <!-- 링크를 붙였을 때 나오는 미리보기. 주소는 SITE_URL 을 따릅니다 (이미지는 전체 주소라야 읽힙니다) -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ site_url }}/">
+    <meta property="og:image" content="{{ site_url }}/static/images/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="/static/images/favicon.ico" type="image/x-icon">
     <link rel="shortcut icon" href="/static/images/favicon.ico" type="image/x-icon">
 
@@ -55,7 +61,8 @@
         }
     </style>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Anton&display=swap');  /* 랭크 이름(.font-rank-impact) */
+        /* 랭크 이름(.font-rank-impact) 글꼴: Anton v27 라틴 조각 (SIL OFL 1.1, 라이선스는 vendor/anton-OFL.txt). 직접 서빙해 첫 화면이 외부 응답을 기다리지 않습니다 */
+        @font-face { font-family: 'Anton'; font-style: normal; font-weight: 400; font-display: swap; src: url('/static/vendor/anton-v27-latin.woff2') format('woff2'); }
         [x-cloak] { display: none !important; }
         .medical-grid { background-image: radial-gradient(#e5e7eb 1px, transparent 1px); background-size: 20px 20px; }
         /* 글꼴을 못 받으면 기기 기본 글꼴로 보입니다 (Pretendard 안내의 대체 순서) */
