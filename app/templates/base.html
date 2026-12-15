@@ -61,7 +61,8 @@
         }
     </style>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Anton&display=swap');  /* 랭크 이름(.font-rank-impact) */
+        /* 랭크 이름(.font-rank-impact) 글꼴: Anton v27 라틴 조각 (SIL OFL 1.1, 라이선스는 vendor/anton-OFL.txt). 직접 서빙해 첫 화면이 외부 응답을 기다리지 않습니다 */
+        @font-face { font-family: 'Anton'; font-style: normal; font-weight: 400; font-display: swap; src: url('/static/vendor/anton-v27-latin.woff2') format('woff2'); }
         [x-cloak] { display: none !important; }
         .medical-grid { background-image: radial-gradient(#e5e7eb 1px, transparent 1px); background-size: 20px 20px; }
         /* 글꼴을 못 받으면 기기 기본 글꼴로 보입니다 (Pretendard 안내의 대체 순서) */

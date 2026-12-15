@@ -51,7 +51,7 @@
 - **JS Framework**: Alpine.js (Reactive Data Binding)
 - **Design Concept**: Clean White & Blue (Medical Report Style)
 - **Design System**: [Pines UI](https://github.com/thedevdojo/pines)(MIT, © DevDojo) 요소의 모양을 가져와 `app/templates/base.html` 의 `.ui-*` 클래스 한 곳에 모아 씁니다. 버튼·입력칸·카드·탭·창의 모양은 거기만 고치면 됩니다
-- **Font**: [Pretendard](https://github.com/orioncactus/pretendard)(SIL OFL 1.1) 가변 글꼴. jsDelivr 에서 버전을 고정해 받고 `integrity` 해시로 내용을 확인합니다. 랭크 이름만 Anton(Google Fonts)
+- **Font**: [Pretendard](https://github.com/orioncactus/pretendard)(SIL OFL 1.1) 가변 글꼴. jsDelivr 에서 버전을 고정해 받고 `integrity` 해시로 내용을 확인합니다. 랭크 이름만 Anton(SIL OFL 1.1)이고, 파일을 `static/vendor` 에 두고 직접 서빙
 
 ### API
 - **Nexon Open API**: 캐릭터 정보 및 장비 데이터 수집
@@ -110,7 +110,7 @@ app/
 ├── static/
 │   ├── images/             # logo.webp, og.png (공유 미리보기 1200×630), favicon.ico, items/ (카탈로그 아이템 아이콘)
 │   ├── js/app.js           # Alpine.js 화면 로직, 비용 계산(스타포스 기대 비용 · 시세), 예산 플랜, 즐겨찾기
-│   └── vendor/             # 버전을 고정한 Tailwind · Alpine (CDN 미사용)
+│   └── vendor/             # 버전을 고정한 Tailwind · Alpine · Anton 글꼴과 그 라이선스 (CDN 미사용)
 └── templates/
     ├── base.html           # 공통 레이아웃, 스타일, 스크립트 로드
     ├── index.html          # 메인 진단 페이지

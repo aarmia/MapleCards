@@ -116,8 +116,9 @@ APP_JS_VERSION = _static_asset_version(os.path.join(static_dir, "js", "app.js"))
 # 등급·색 컷오프(app/data/grades.toml). 페이지에 심어 두어 진단 전에도 도움말이 같은 값을 보여줍니다.
 GRADES_JSON = json.dumps(GRADES.raw, ensure_ascii=False)
 
-# Python 3.12 는 .webp 를 몰라 로고가 text/plain 으로 나갑니다 (3.13 부터 기본 포함).
+# Python 3.12 는 .webp 와 .woff2 를 몰라 로고가 text/plain, 랭크 글꼴이 application/octet-stream 으로 나갑니다 (.webp 는 3.13 부터 기본 포함).
 mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("font/woff2", ".woff2")
 
 
 class CachedStaticFiles(StaticFiles):
