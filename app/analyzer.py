@@ -20,6 +20,7 @@ from app.character_profile import build_character_profile
 from app.combat_power import adjust_combat_power
 from app.crit_damage import growth_crit_damage
 from app.equip_value import attach_values
+from app.hexa import plan as hexa_plan
 from app.potential import StatContext, best_armor_total, reference_context, standard_context
 from app.preset_optimizer import optimize_presets
 from app.preset_projection import active_items, project_context
@@ -546,7 +547,7 @@ def build_report(character_name, basic_info, item_data, stat_data, unsupported=N
 
     /check-items 응답이 이 함수를 그대로 사용합니다.
     unsupported 에 Counter 를 주면 점수에 반영하지 못한 옵션을 (종류, 옵션)별로 세어 넣습니다.
-    extras 는 심볼·하이퍼스탯·유니온·유니온 아티팩트·어빌리티·링크·헥사 스탯·세트 효과 응답(scraper.STAT_EXTRA_ENDPOINTS 의 키)입니다. 없으면 레벨로 추정합니다.
+    extras 는 심볼·하이퍼스탯·유니온·유니온 아티팩트·어빌리티·링크·헥사 스탯·세트 효과·헥사 코어·6차 스킬 응답(scraper.STAT_EXTRA_ENDPOINTS 의 키)입니다. 없으면 레벨로 추정합니다.
     """
     char_class = basic_info.get("character_class")
     char_level = int(basic_info.get("character_level") or 0)
@@ -628,5 +629,6 @@ def build_report(character_name, basic_info, item_data, stat_data, unsupported=N
         },
         "overall": overall_review,
         "spec_up": spec_up,
+        "hexa": hexa_plan(char_class, (extras or {}).get("hexa_core"), (extras or {}).get("hexa_skill")),
         "results": all_sorted_results,
     }

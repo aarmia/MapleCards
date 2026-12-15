@@ -27,6 +27,7 @@
 
 ### 3. 점수 근거와 스펙업 추천
 * **스펙업 추천**: 강화 행동을 100억 메소당 최종뎀 증가 순으로 추천합니다 (장비별 행동 지침은 이 탭이 맡습니다).
+* **헥사 강화 순서**: 코어마다 다음 강화의 솔 에르다 조각 100개당 최종뎀 증가를 추정해 높은 순으로 보여줍니다. 헥사 만렙 랭커의 연무장 기록에서 잰 스킬별 딜 비중에 스킬 설명의 레벨별 수치를 곱한 값이며, 스킬 순서 시뮬레이션은 아닙니다. 연무장 기록이 충분한 직업만 지원합니다(현재 나이트워커 · 렌 · 카데나). 강화 비용은 비공식 자료 기준입니다(`app/data/hexa.toml`의 주석).
 * **점수 근거 공개**: 아이템 상세 모달에서 원본 옵션과 함께 인식된 옵션별 환산값·가중치(`scoring_basis`)를 확인할 수 있습니다. 점수에 반영되지 않은 옵션도 이유(다른 직업 스탯 · 점수 제외 · 미지원)와 함께 보여줍니다.
 * **특수 등급 애니메이션**: 일정 점수(극 엔드급) 이상을 달성한 종결급 아이템에는 무지개 빛 애니메이션 효과가 적용됩니다.
 
@@ -95,6 +96,7 @@ app/
 ├── spec_up.py              # 스펙업 추천: 잠재 · 불꽃 · 스타포스 · 교체 · 소울 · 심볼, 100억 메소당 최종뎀 순
 ├── flame_damage.py         # 환생의 불꽃 결과 분포와 기대 데미지
 ├── equip_value.py          # 고정 프리셋에서 장비 한 점의 한계 가치 (등급 · 만점과 무관)
+├── hexa.py                 # 헥사 강화 순서: 연무장 실측 딜 비중 × 스킬 문구의 레벨별 수치, 조각당 최종뎀 순
 │
 ├── data/
 │   ├── classes.toml        # 직업 → 주스탯 표, 직업군(궁수 등)
@@ -103,6 +105,8 @@ app/
 │   ├── grades.toml         # 테두리 색 · 총평 랭크 컷오프. 페이지와 응답에 실려 화면이 같은 값을 씀
 │   ├── spec_up.toml        # 스펙업 추천 상수 (큐브 · 불꽃 · 소울 비용, 매물 시세, 심볼)
 │   ├── starforce_cost.toml # 스타포스 기대 비용 설정 (계산은 app.js)
+│   ├── hexa.toml           # 헥사 코어 강화 비용 · 강화 코어 수치 · 스킬 이름 별칭 (출처와 확인 수준은 주석)
+│   ├── hexa_classes.json   # 직업별 연무장 실측 (스킬별 딜 비중, 레벨별 수치). tools/hexa 로 생성
 │   ├── potential_odds.json # 잠재 · 에디셔널 옵션 확률 (넥슨 공식 확률 안내, tools/potential_odds 로 생성)
 │   ├── soul_potential.json # 소울 잠재 옵션 표
 │   ├── catalog_items.json  # 교체 추천용 아이템 카탈로그 (scripts/collect_catalog.py 로 생성)
@@ -127,13 +131,13 @@ tests/                      # unittest (운영 방법은 tests/README.md)
 ├── test_calculator.py · test_weapon.py · test_special.py · test_scoring_config.py    # 점수 공식 · 설정 검증
 ├── test_preset_optimizer.py · test_preset_projection.py · test_set_projection.py     # 프리셋 · 세트 투영
 ├── test_combat_power.py · test_damage_index.py · test_equip_value.py                 # 전투력 · 보스 지수 · 장비 가치
-├── test_spec_up.py · test_starforce_targets.py                                       # 스펙업 추천
+├── test_spec_up.py · test_starforce_targets.py · test_hexa.py                        # 스펙업 추천 · 헥사 강화 순서
 ├── test_scraper.py · test_request_tracker.py · test_rate_limit.py                    # API 오류 · 대기열 · 요청 제한
 ├── test_market_prices.py · test_settings.py · test_logging_setup.py
 └── spec_up_ui.cjs          # Node 로 app.js 의 비용 계산 · 추천 정렬 검증 (브라우저 불필요)
 docs/                       # 프리셋 최적화, 세트 효과 검증 범위, 전투력 보정 정책, 효율 감사 기록
 scripts/                    # 수동 실행: collect_catalog.py(카탈로그 수집), audit_efficiency.py(수치 감사)
-tools/                      # 데이터 생성: potential_odds/(공식 확률표), burst_share/(시드링 구간 딜 비중 실측)
+tools/                      # 데이터 생성: potential_odds/(공식 확률표), burst_share/(시드링 구간 딜 비중 실측), hexa/(연무장 기록 수집 · 헥사 데이터 생성과 검증)
 .github/workflows/ci.yml    # ruff + unittest + node 테스트 + requirements.txt 동기화 검사
 pyproject.toml              # 의존성 · ruff 설정
 uv.lock                     # 잠금 파일 (모든 플랫폼 공용)

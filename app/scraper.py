@@ -26,7 +26,11 @@ STAT_EXTRA_ENDPOINTS = {
     "link_skill": "/character/link-skill",
     "hexa_stat": "/character/hexamatrix-stat",
     "set_effect": "/character/set-effect",
+    # 헥사 강화 순서 추천(app/hexa.py)
+    "hexa_core": "/character/hexamatrix",
+    "hexa_skill": "/character/skill",
 }
+_EXTRA_PARAMS = {"hexa_skill": {"character_skill_grade": "6"}}
 
 # Nexon Open API 오류 코드 -> (우리 HTTP 상태, 사용자 메시지, Retry-After 초).
 # 공식 표(openapi.nexon.com/ko/guide/request-api)의 코드 대부분이 HTTP 400 으로 내려오므로
@@ -248,7 +252,8 @@ class NexonAPIHandler:
     async def get_stat_extras(self, ocid: str) -> tuple[dict[str, Any], dict[str, str]]:
         """STAT_EXTRA_ENDPOINTS 를 한꺼번에 조회합니다. 실패한 항목은 결과에서 빼고 오류 코드만 돌려주어 진단이 계속되게 합니다."""
         results = await asyncio.gather(
-            *(self._request(path, {"ocid": ocid}) for path in STAT_EXTRA_ENDPOINTS.values()), return_exceptions=True
+            *(self._request(path, {"ocid": ocid, **_EXTRA_PARAMS.get(key, {})}) for key, path in STAT_EXTRA_ENDPOINTS.items()),
+            return_exceptions=True
         )
         extras, failures = {}, {}
         for key, result in zip(STAT_EXTRA_ENDPOINTS, results):

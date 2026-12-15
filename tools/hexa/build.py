@@ -1,0 +1,194 @@
+"""연무장 기록으로 직업별 헥사 데이터(app/data/hexa_classes.json)를 만들고, 모델이 실측과 얼마나 맞는지 출력합니다.
+
+사용: python tools/hexa/build.py <수집 폴더> [<수집 폴더>…] --classes 나이트워커,렌,카데나 [--write]
+  수집 폴더 = collect.py 의 출력 (replays/*.json, skills/*.json) 또는 기록 JSON 만 든 폴더. 캐릭터 이름은 들어 있지 않습니다.
+  --write 를 주지 않으면 검증 결과만 출력합니다.
+
+만드는 값 (직업마다)
+- cores: 코어 이름·종류·연결 스킬. 연결 스킬마다
+    share = 헥사 만렙 기록에서 그 스킬이 차지한 딜 비중의 중앙값 (전체 합이 1이 되게 맞춤. 코어에 안 잡힌 딜은 1 − 합)
+    p30 · p1 = 문구의 '데미지% × 타수' 합 (30레벨 · 1레벨). 1레벨 문구가 없으면 가장 낮은 레벨에서 직선으로 늘립니다
+    p0 = 마스터리 코어를 안 찍었을 때 쓰는 4차 스킬의 같은 값
+    text = 문구를 읽을 스킬 이름 (연결 스킬 이름과 다를 때만)
+- third: 세 번째 스킬 코어 이름 (비용표가 다릅니다)
+검증: 기록마다 '헥사를 만렙으로 되돌린 DPS ÷ 전투력'이 만렙 기록의 값과 같아지는지 봅니다 (허수아비 방어율 380% 가정).
+"""
+import collections
+import datetime as dt
+import json
+import re
+import statistics
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from app.hexa import HEXA, MAX_LEVEL, core_ratio, power  # noqa: E402
+
+sys.stdout.reconfigure(encoding="utf-8")
+DUMMY_DEFENSE = 3.8
+
+
+def load(folders, classes):
+    records, texts = collections.defaultdict(list), collections.defaultdict(lambda: collections.defaultdict(dict))
+    boosts = {}
+    for folder in map(Path, folders):
+        for path in sorted([*folder.glob("replays/*.json"), *folder.glob("*.json")]):
+            record = json.loads(path.read_text(encoding="utf-8"))
+            info, result = record.get("info") or {}, record.get("result") or {}
+            name = (info.get("basic_object") or {}).get("character_class")  # 라벨이 아니라 기록 속 직업을 믿습니다
+            if str(result.get("end_type")) != "1" or not result.get("total_damage"):
+                continue
+            linked = links(info["hexa_matrix_object"]["hexa_core_object"]["character_hexa_core_equipment"])
+            for skill in info["skill_object"]["character_skill"]:
+                note(texts[name], boosts, linked, skill, skill.get("skill_level"), skill.get("skill_effect"))
+            if name in classes:
+                records[name].append(record)
+        for path in sorted(folder.glob("skills/*.json")):
+            sample = json.loads(path.read_text(encoding="utf-8"))
+            linked = links(sample["cores"])
+            for skill in sample["skills"]:
+                note(texts[sample["class"]], boosts, linked, skill, skill.get("skill_level"), skill.get("skill_effect"))
+                note(texts[sample["class"]], boosts, linked, skill, (skill.get("skill_level") or 0) + 1, skill.get("skill_effect_next"))
+    return records, texts, boosts
+
+
+def links(cores):
+    return {link["hexa_skill_id"] for core in cores or [] for link in core["linked_skill"]}
+
+
+def note(bank, boosts, linked, skill, level, text):
+    if not text or not level:
+        return
+    name = skill["skill_name"]
+    boost = re.fullmatch(r".+의 최종 데미지 (\d+)% 증가", text.strip()) if name in linked and name.endswith(" 강화") else None
+    if boost:  # 5차 강화 코어의 같은 이름 스킬(최대 60레벨)과 섞이지 않게 헥사 연결 스킬만 봅니다
+        boosts.setdefault(level, set()).add(int(boost[1]))
+    elif power(text):
+        bank[name].setdefault(level, power(text))
+
+
+def view(record):
+    info = record["info"]
+    stats = {row["stat_name"]: row["stat_value"] for row in info["stat_object"]["basic_stat_object"]["final_stat"]}
+    cores = info["hexa_matrix_object"]["hexa_core_object"]["character_hexa_core_equipment"] or []
+    return stats, cores, {skill["skill_name"]: skill for skill in info["skill_object"]["character_skill"]}
+
+
+def matcher(cores, alias):
+    """연무장 스킬 통계 이름 → 연결 스킬 이름. 같은 이름, '연결 이름 : 파생' 꼴, alias 표 순으로 찾습니다."""
+    linked = sorted({link["hexa_skill_id"] for core in cores for link in core["linked_skill"]}, key=len, reverse=True)
+
+    def find(name):
+        if name in alias:
+            return alias[name]
+        for target in linked:
+            base = target.removesuffix(" 강화")
+            if name == base or name.startswith((base + " ", base + ":")):
+                return target
+        return None
+    return find
+
+
+def build(name, records, bank, alias):
+    full = max((view(record)[1] for record in records), key=len)  # 코어를 전부 연 기록의 구성을 기준으로 삼습니다
+    limit = len(full) * MAX_LEVEL - HEXA["rule"]["max_gap"]
+    top = [record for record in records if sum(core["hexa_core_level"] for core in view(record)[1]) >= limit]
+    find = matcher(full, alias)
+    shares, loose = collections.defaultdict(list), collections.Counter()
+    for record in top:
+        total, row = record["result"]["total_damage"], collections.Counter()
+        for stat in record["result"]["skill_statistic"]:
+            target = find(stat["skill_name"])
+            row[target] += stat["damage"] / total
+            if target is None and stat["damage"] / total >= 0.01:
+                loose[stat["skill_name"]] += 1
+        for target in {link["hexa_skill_id"] for core in full for link in core["linked_skill"]} | {None}:
+            shares[target].append(row[target])
+    median = {target: statistics.median(values) for target, values in shares.items()}
+    scale = sum(median.values())
+    cores, crooked = [], []
+    for core in full:
+        skills = []
+        for link in core["linked_skill"]:
+            skill = {"name": link["hexa_skill_id"], "share": round(median[link["hexa_skill_id"]] / scale, 5)}
+            levels = bank.get(skill["name"]) or {}
+            if not levels and bank.get(core["hexa_core_name"]):  # 문구가 코어 이름 한 줄에 모여 있는 스킬 (예: 초식 여러 개짜리 어센트 스킬)
+                levels, skill["text"] = bank[core["hexa_core_name"]], core["hexa_core_name"]
+            if core["hexa_core_type"] != "강화 코어" and MAX_LEVEL in levels:
+                low = min(levels)
+                skill["p30"] = levels[MAX_LEVEL]
+                skill["p1"] = round(levels[MAX_LEVEL] - (levels[MAX_LEVEL] - levels[low]) * (MAX_LEVEL - 1) / (MAX_LEVEL - low), 1) if low < MAX_LEVEL else levels[MAX_LEVEL]
+                bend = max(abs(value - (skill["p1"] + (skill["p30"] - skill["p1"]) * (level - 1) / (MAX_LEVEL - 1))) / skill["p30"] for level, value in levels.items())
+                if bend > 0.02:
+                    crooked.append(f"{skill['name']} {bend * 100:.1f}%")
+                base = bank.get(skill["name"].removesuffix(" VI")) if core["hexa_core_type"] == "마스터리 코어" and skill["name"].endswith(" VI") else None
+                if base:
+                    skill["p0"] = base[max(base)]
+            skills.append(skill)
+        cores.append({"name": core["hexa_core_name"], "type": core["hexa_core_type"], "skills": skills})
+    third = [core["name"] for core in cores if core["type"] == "스킬 코어"][2:3]
+    data = {"records": len(top), "periods": sorted({record["replay"]["period_no"] for record in top}), "cores": cores, "third": third[0] if third else None}
+    print(f"\n== {name}: 기록 {len(records)}개 (헥사 만렙 {len(top)}개, 기간 {data['periods']}), 코어 {len(cores)}개, 세 번째 스킬 코어 {data['third']}")
+    print(f"   코어에 잡힌 딜 {(1 - median[None] / scale) * 100:.1f}% · 안 잡힌 스킬(1% 이상, 기록 수): {dict(loose.most_common(6))}")
+    unread = [skill["name"] for core in cores if core["type"] != "강화 코어" for skill in core["skills"] if "p30" not in skill and skill["share"] > 0]
+    print(f"   문구를 못 읽은 연결 스킬(딜 있음): {unread}")
+    print(f"   직선에서 2% 넘게 벗어난 스킬: {crooked or '없음'}")
+    check(records, limit, find, data)
+    return data
+
+
+def check(records, limit, find, data):
+    by_name = {core["name"]: core for core in data["cores"]}
+    owner = {skill["name"]: core["name"] for core in data["cores"] for skill in core["skills"]}
+    rows = []
+    for record in records:
+        stats, cores, skills = view(record)
+        ratios = {}
+        for core in cores:
+            fn = core_ratio(by_name[core["hexa_core_name"]], core["hexa_core_level"], skills) if core["hexa_core_name"] in by_name else None
+            ratios[core["hexa_core_name"]] = fn(core["hexa_core_level"]) if fn else 1.0
+        restored = 0.0
+        for stat in record["result"]["skill_statistic"]:
+            target = find(stat["skill_name"])
+            restored += stat["damage"] / (ratios.get(owner.get(target)) or 1.0)
+        try:
+            constant = record["result"]["total_dps"] / float(stats["전투력"]) / max(0.01, 1 - DUMMY_DEFENSE * (1 - float(stats["방어율 무시"]) / 100))
+        except (KeyError, ValueError):
+            continue
+        rows.append((sum(core["hexa_core_level"] for core in cores), constant, record["result"]["total_damage"] / restored, record["replay"]["period_no"]))
+    for period in sorted({row[3] for row in rows}):
+        group = [row for row in rows if row[3] == period]
+        top = [row[1] for row in group if row[0] >= limit]
+        low = [row for row in group if row[0] < limit]
+        if not top or not low:
+            print(f"   검증(기간 {period}): 만렙 {len(top)}개 · 만렙 미만 {len(low)}개라 비교하지 못함")
+            continue
+        base = statistics.median(top)
+        plain = statistics.median(abs(row[1] / base - 1) for row in low)
+        fixed = sorted(abs(row[1] / row[2] / base - 1) for row in low)
+        print(f"   검증(기간 {period}): 만렙 {len(top)}개 상수 {base:.0f} · 만렙 미만 {len(low)}개 (코어 합 {min(r[0] for r in low)}~{max(r[0] for r in low)}, 배율 {min(r[2] for r in low):.2f}~{max(r[2] for r in low):.2f})"
+              f" 오차 중앙값 헥사 무시 {plain * 100:.1f}% → 반영 {statistics.median(fixed) * 100:.1f}% (90% 지점 {fixed[int(len(fixed) * 0.9)] * 100:.1f}%)")
+
+
+def main():
+    folders = [arg for arg in sys.argv[1:] if not arg.startswith("--") and arg != sys.argv[sys.argv.index("--classes") + 1]]
+    classes = sys.argv[sys.argv.index("--classes") + 1].split(",")
+    records, texts, boosts = load(folders, classes)
+    wrong = {level: values for level, values in sorted(boosts.items()) if values != {HEXA["boost"][level]}}
+    print(f"강화 코어 문구 {len(boosts)}개 레벨 확인 (빠진 레벨 {[level for level in range(1, MAX_LEVEL + 1) if level not in boosts]}) · hexa.toml boost 와 다른 레벨: {wrong or '없음'}")
+    built = {}
+    for name in classes:
+        data = build(name, records[name], texts[name], HEXA.get("alias", {}).get(name, {})) if records[name] else None
+        if data and data["records"] >= HEXA["rule"]["min_records"]:
+            built[name] = data
+        else:
+            print(f"   → {name}: 헥사 만렙 기록이 {HEXA['rule']['min_records']}개보다 적어 뺍니다")
+    if "--write" in sys.argv:
+        path = ROOT / "app" / "data" / "hexa_classes.json"
+        path.write_text(json.dumps({"built": dt.date.today().isoformat(), "classes": built}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"\n{path} 에 직업 {len(built)}개를 썼습니다")
+
+
+if __name__ == "__main__":
+    main()

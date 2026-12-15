@@ -17,6 +17,19 @@ class NexonAPIHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(client.aclose)
         return NexonAPIHandler(api_key="test-key", client=client)
 
+    async def test_extras_ask_for_sixth_job_skills(self):
+        seen = {}
+
+        def callback(request):
+            seen[request.url.path.rsplit("/v1", 1)[1]] = dict(request.url.params)
+            return httpx.Response(200, json={})
+
+        extras, failed = await self.make_handler(callback).get_stat_extras("ocid")
+
+        # 차수를 빼면 Nexon 이 400 을 돌려줘 헥사 강화 순서가 조용히 사라집니다
+        self.assertEqual(seen["/character/skill"], {"ocid": "ocid", "character_skill_grade": "6"})
+        self.assertEqual((seen["/character/hexamatrix"], failed), ({"ocid": "ocid"}, {}))
+
     async def test_unknown_character_is_not_found(self):
         handler = self.make_handler(lambda _: nexon_error(400, "OPENAPI00004"))
 
