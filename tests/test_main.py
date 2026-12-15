@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import httpx
 
-from app.main import app
+from app.main import SITE_URL, app
 from app.rate_limit import SlidingWindowRateLimiter
 from app.request_tracker import DiagnosticRequestTracker
 from app.scraper import NexonAPIError
@@ -119,6 +119,7 @@ class MainEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('window.MECULATOR_GRADES = {"card_highlight": [[90, "transcendent"]', response.text)
         self.assertIn('window.MECULATOR_PRICING = {"starforce"', response.text)  # 시세 비용은 화면이 계산
+        self.assertIn(f'property="og:image" content="{SITE_URL}/static/images/og.png"', response.text)  # 공유 미리보기
 
     async def test_static_files_carry_a_cache_lifetime(self):
         async with client() as c:

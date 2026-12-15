@@ -108,7 +108,7 @@ app/
 │   ├── catalog_items.json  # 교체 추천용 아이템 카탈로그 (scripts/collect_catalog.py 로 생성)
 │   └── catalog_sets.json   # 세트 효과 표
 ├── static/
-│   ├── images/             # logo.webp, favicon.ico, items/ (카탈로그 아이템 아이콘)
+│   ├── images/             # logo.webp, og.png (공유 미리보기 1200×630), favicon.ico, items/ (카탈로그 아이템 아이콘)
 │   ├── js/app.js           # Alpine.js 화면 로직, 비용 계산(스타포스 기대 비용 · 시세), 예산 플랜, 즐겨찾기
 │   └── vendor/             # 버전을 고정한 Tailwind · Alpine (CDN 미사용)
 └── templates/
@@ -147,7 +147,7 @@ uv.lock                     # 잠금 파일 (모든 플랫폼 공용)
 1. **환경 변수 설정**: `.env` 파일을 생성하고 넥슨 오픈 API 키를 등록합니다.
    ```text
    NEXON_API_KEY=your_api_key_here
-   # 선택: robots.txt / sitemap.xml에 쓰는 공개 주소 (기본값 https://meculator.onrender.com)
+   # 선택: robots.txt / sitemap.xml / 공유 미리보기에 쓰는 공개 주소 (기본값 https://meculator.onrender.com)
    SITE_URL=https://your-domain.example
    ```
 2. **패키지 설치**: 둘 중 하나를 선택합니다.
@@ -178,7 +178,7 @@ Python 버전은 저장소 루트의 `.python-version`(3.12, CI 와 같은 버�
 | 변수 | 기본값 | 설명 |
 |---|---|---|
 | `NEXON_API_KEY` | 없음 | Nexon Open API 키 (필수) |
-| `SITE_URL` | `https://meculator.onrender.com` | robots.txt / sitemap.xml 에 쓰는 공개 주소 |
+| `SITE_URL` | `https://meculator.onrender.com` | robots.txt / sitemap.xml / 공유 미리보기(og:url · og:image)에 쓰는 공개 주소 |
 | `DIAGNOSIS_CONCURRENCY` | `5` | 동시에 Nexon API를 호출하는 진단 수 |
 | `QUEUE_MAX_WAITING` | `40` | 대기열 상한. 넘치면 503 `QUEUE_FULL` |
 | `QUEUE_WAIT_TIMEOUT` | `8` | 대기열 최대 대기 초. 넘으면 503 `QUEUE_TIMEOUT` |
