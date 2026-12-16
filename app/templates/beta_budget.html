@@ -11,16 +11,15 @@
                 get limit() { const rows = this.report?.hexa?.cores || []; return this.budget ?? Math.ceil(((rows[4] || rows.at(-1))?.fragments_total || 0) / 100) * 100; },
                 get picks() { return (this.report?.hexa?.cores || []).flatMap(row => row.points.map(point => ({ core: row.core, to: point[0], fragments: point[1], erda: point[2], gain: point[3] }))); },
                 get done() { return this.picks.filter(pick => pick.fragments <= this.limit); },
+                // 코어 유형별 줄 배경색. 적힌 순서(스킬 · 마스터리 · 강화 · 공용)가 곧 목록의 출력 순서입니다
+                tone: { '스킬 코어': 'bg-purple-100', '마스터리 코어': 'bg-pink-100', '강화 코어': 'bg-sky-100', '공용 코어': 'bg-neutral-100' },
                 get cores() {
-                    // 모든 코어(table)에서 시작해 올린 만큼 레벨을 바꿉니다. 순서에 나오는 코어가 먼저, 올릴 것이 없는 코어(마스터 등)는 그 뒤
-                    const levels = new Map((this.report?.hexa?.table || []).map(row => [row.core, { core: row.core, icon: row.icon, from: row.level, to: row.level }]));
-                    const order = new Map(), reached = this.done.length;
-                    this.picks.forEach((pick, index) => {
-                        order.set(pick.core, levels.get(pick.core));
-                        if (index < reached) levels.get(pick.core).to = pick.to;
-                    });
-                    levels.forEach((core, name) => order.set(name, core));
-                    return [...order.values()];
+                    // 모든 코어(table)에서 시작해 올린 만큼 레벨을 바꿉니다. 30레벨(MAX)인 코어도 나옵니다. 솔 야누스(사냥용, 딜 없음)는 뺍니다
+                    const levels = new Map((this.report?.hexa?.table || []).filter(row => row.core !== '솔 야누스')
+                        .map(row => [row.core, { core: row.core, type: row.type, icon: row.icon, from: row.level, to: row.level }]));
+                    this.done.forEach(pick => { if (levels.has(pick.core)) levels.get(pick.core).to = pick.to; });
+                    const types = Object.keys(this.tone);
+                    return [...levels.values()].sort((a, b) => types.indexOf(a.type) - types.indexOf(b.type));
                 },
              }">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -61,22 +60,26 @@
                    x-text="picks[done.length] ? '다음 강화: ' + (picks[done.length].core.length > 20 ? picks[done.length].core.slice(0, 20) + '…' : picks[done.length].core) + ' → Lv ' + picks[done.length].to + ' · 조각 ' + (picks[done.length].fragments - limit).toLocaleString() + '개가 더 필요합니다' : ''"></p>
                 <p class="mt-2 text-xs font-medium text-neutral-500" x-show="!picks[done.length]">모든 코어를 만렙까지 올릴 수 있습니다.</p>
 
+                <!-- 줄 배경색이 무슨 유형인지 -->
+                <p class="mt-3 flex flex-wrap gap-1.5 text-xs font-medium text-neutral-600">
+                    <template x-for="(color, type) in tone" :key="type"><span class="px-2 py-0.5 rounded border border-neutral-200" :class="color" x-text="type"></span></template>
+                </p>
                 <!-- 코어당 한 줄. 막대는 레벨 0~30: 회색 = 지금 레벨, 파랑 = 이 조각으로 올리는 구간 -->
-                <ul class="mt-3 divide-y divide-neutral-200 border-y border-neutral-200">
+                <ul class="mt-2 divide-y divide-neutral-200 border-y border-neutral-200">
                     <template x-for="core in cores" :key="core.core">
-                        <li class="py-2 flex items-center gap-3">
-                            <span class="w-8 h-8 shrink-0 rounded-md border border-neutral-200 bg-neutral-50 flex items-center justify-center overflow-hidden">
+                        <li class="py-2 px-2 flex items-center gap-3" :class="tone[core.type]">
+                            <span class="w-8 h-8 shrink-0 rounded-md border border-neutral-200 bg-white flex items-center justify-center overflow-hidden">
                                 <template x-if="core.icon"><img :src="core.icon" class="w-6 h-6 object-contain" alt=""></template>
                             </span>
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-xs font-medium" :class="core.to > core.from ? 'text-neutral-800' : 'text-neutral-500'" :title="core.core" x-text="core.core"></p>
-                                <div class="mt-1 flex h-2 rounded-full bg-neutral-200 overflow-hidden" aria-hidden="true">
-                                    <div class="bg-neutral-400" :style="'width:' + (core.from / 30 * 100) + '%'"></div>
+                                <p class="truncate text-xs font-medium" :class="core.to > core.from ? 'text-neutral-900' : 'text-neutral-600'" :title="core.core" x-text="core.core"></p>
+                                <div class="mt-1 flex h-2 rounded-full bg-neutral-900/10 overflow-hidden" aria-hidden="true">
+                                    <div class="bg-neutral-500" :style="'width:' + (core.from / 30 * 100) + '%'"></div>
                                     <div class="bg-blue-600" :style="'width:' + ((core.to - core.from) / 30 * 100) + '%'"></div>
                                 </div>
                             </div>
-                            <p class="w-24 shrink-0 text-right text-xs font-medium text-neutral-500 tabular-nums whitespace-nowrap">
-                                <span x-text="'Lv ' + core.from"></span><b x-show="core.from >= 30" class="font-bold text-neutral-800"> 마스터</b><span x-show="core.to > core.from"> → <b class="text-sm font-bold text-blue-600" x-text="'Lv ' + core.to"></b></span>
+                            <p class="w-24 shrink-0 text-right text-xs font-medium text-neutral-600 tabular-nums whitespace-nowrap">
+                                <span x-text="'Lv ' + core.from"></span><b x-show="core.from >= 30" class="font-bold text-neutral-800"> MAX</b><span x-show="core.to > core.from"> → <b class="text-sm font-bold text-blue-600" x-text="'Lv ' + core.to"></b></span>
                             </p>
                         </li>
                     </template>
