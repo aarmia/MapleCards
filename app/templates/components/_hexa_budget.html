@@ -1,9 +1,6 @@
-{% extends "beta.html" %}
-
-{# 헥사 강화 순서를 '가진 조각'으로 보는 시험 화면 (/beta/budget). 목록 화면(/beta)과 같은 report.hexa 를 쓰고, 목록 대신
-   "이 조각이면 코어마다 몇 레벨까지"를 코어당 한 줄로 보여 줍니다. 순서는 앞에서부터 쓰는 것이라 예산만큼 자르면 그대로 답이 됩니다.
+{# 헥사 강화 순서를 '가진 조각'으로 보는 카드 (beta.html 이 끼워 씁니다). 위의 목록과 같은 report.hexa 를 쓰고,
+   "이 조각이면 코어마다 몇 레벨까지"를 코어당 한 칸으로 보여 줍니다. 순서는 앞에서부터 쓰는 것이라 예산만큼 자르면 그대로 답이 됩니다.
    조각은 100개 단위로 올리고 내립니다 (직접 적으면 1개 단위도 됩니다) #}
-{% block hexa %}
         <!-- picks: 순서를 강화 한 번씩으로 푼 것. 줄(row)의 points 한 칸 = [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀 증가(%)] -->
         <div class="ui-card p-4 md:p-5 text-sm" x-show="report?.hexa?.supported"
              x-data="{
@@ -23,12 +20,8 @@
                 // 유형별 묶음: 유형 이름표 아래에 그 유형의 코어를 두 칸씩
                 get groups() { return Object.keys(this.tone).map(type => ({ type, cores: this.cores.filter(core => core.type === type) })).filter(group => group.cores.length); },
              }">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="font-bold text-neutral-800">가진 조각으로 어디까지 올릴까</h2>
-                <a href="/beta" class="text-xs font-medium text-blue-600 hover:text-blue-700 underline underline-offset-2">목록으로 보기</a>
-            </div>
-            <p class="mt-3 text-xs font-medium text-amber-800 bg-amber-50 rounded-lg p-3 leading-relaxed break-keep"
-               x-text="'헥사 만렙 랭커의 연무장 기록 ' + report?.hexa?.records + '개와 스킬 설명의 레벨별 수치로 추정한 강화 순서를, 넣은 조각만큼 앞에서부터 따라간 결과입니다. (데이터 ' + report?.hexa?.built + ')'"></p>
+            <h2 class="font-bold text-neutral-800">가진 조각으로 어디까지 올릴까</h2>
+            <p class="mt-1 text-xs font-medium text-neutral-500 leading-relaxed break-keep">위의 강화 순서를, 넣은 조각만큼 앞에서부터 따라간 결과입니다.</p>
             <p x-show="!picks.length" class="mt-3 text-sm text-neutral-600">올릴 수 있는 코어가 없습니다.</p>
 
             <div x-show="picks.length">
@@ -65,7 +58,7 @@
                      칸이 좁아(휴대폰 약 140px) 이름 · 막대 · 레벨을 세로로 쌓습니다 -->
                 <template x-for="group in groups" :key="group.type">
                     <section class="mt-3">
-                        <h3 class="inline-block px-2 py-0.5 rounded border border-neutral-200 text-xs font-medium text-neutral-600" :class="tone[group.type]" x-text="group.type"></h3>
+                        <h3 class="inline-block px-2 py-0.5 rounded border border-neutral-200 text-xs font-bold text-neutral-700" :class="tone[group.type]" x-text="group.type"></h3>
                         <ul class="mt-1.5 grid grid-cols-2 gap-1.5">
                             <template x-for="core in group.cores" :key="core.core">
                                 <li class="min-w-0 p-2 rounded-md flex items-center gap-2" :class="tone[core.type]">
@@ -73,7 +66,7 @@
                                         <template x-if="core.icon"><img :src="core.icon" class="w-5 h-5 object-contain" alt=""></template>
                                     </span>
                                     <div class="min-w-0 flex-1">
-                                        <p class="truncate text-xs font-medium" :class="core.to > core.from ? 'text-neutral-900' : 'text-neutral-600'" :title="core.core" x-text="core.core"></p>
+                                        <p class="truncate text-xs font-bold" :class="core.to > core.from ? 'text-neutral-900' : 'text-neutral-600'" :title="core.core" x-text="core.core"></p>
                                         <div class="mt-1 flex h-2 rounded-full bg-neutral-900/10 overflow-hidden" aria-hidden="true">
                                             <div class="bg-neutral-500" :style="'width:' + (core.from / 30 * 100) + '%'"></div>
                                             <div class="bg-blue-600" :style="'width:' + ((core.to - core.from) / 30 * 100) + '%'"></div>
@@ -88,7 +81,4 @@
                     </section>
                 </template>
             </div>
-            <p x-show="report?.hexa?.skipped?.length" class="mt-2 text-xs font-medium text-neutral-500 break-keep"
-               x-text="'계산에서 뺀 코어: ' + (report?.hexa?.skipped || []).map(item => item.core + '(' + item.reason + ')').join(', ')"></p>
         </div>
-{% endblock %}
