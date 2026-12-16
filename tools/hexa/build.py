@@ -329,7 +329,9 @@ def main():
     built = {}
     for name in classes:
         data = build(name, records[name], texts[name], raws[name], HEXA.get("alias", {}).get(name, {})) if records[name] else None
-        if data and data["records"] >= HEXA["rule"]["min_records"]:
+        if name in HEXA["rule"].get("exclude", []):
+            print(f"   → {name}: hexa.toml [rule] exclude 에 있어 뺍니다")
+        elif data and data["records"] >= HEXA["rule"]["min_records"]:
             built[name] = data
         else:
             print(f"   → {name}: 헥사 만렙 기록이 {HEXA['rule']['min_records']}개보다 적어 뺍니다")

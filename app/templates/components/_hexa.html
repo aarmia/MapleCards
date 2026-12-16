@@ -3,7 +3,7 @@
     <p x-show="!report?.hexa" class="ui-card p-4 text-sm text-neutral-600 leading-relaxed break-keep">
         헥사 코어 정보가 없습니다. 6차 전직 전이거나 넥슨 조회가 실패한 경우입니다. 잠시 뒤 다시 검진해 주세요.</p>
     <p x-show="report?.hexa && !report.hexa.supported" class="ui-card p-4 text-sm text-neutral-600 leading-relaxed break-keep">
-        이 직업은 연무장 실측 기록이 아직 충분하지 않아 헥사 강화 순서를 보여 드리지 않습니다. 지원 직업: <span class="font-bold text-neutral-800">{{ hexa_classes }}</span></p>
+        이 직업은 아직 헥사 강화 순서를 보여 드리지 않습니다. 연무장 실측 기록이 모자라거나 계산하지 못하는 코어가 있는 직업입니다. 지원 직업: <span class="font-bold text-neutral-800">{{ hexa_classes }}</span></p>
 
     <div class="ui-card p-4 md:p-5 text-sm" x-show="report?.hexa?.supported" x-data="{ hexaTab: 'next', hexaNote: false }">
         <div class="flex flex-wrap items-center justify-between gap-2">

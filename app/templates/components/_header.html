@@ -41,6 +41,8 @@
             </li>
             {% endfor %}
         </ul>
+        <p x-show="!report && !loading && !errorMessage" class="mt-3 text-xs font-medium text-neutral-500 leading-relaxed break-keep">
+            헥사 강화 미지원 직업: <span class="font-bold text-neutral-700">{{ hexa_unsupported }}</span></p>
         <div x-cloak x-show="loading" class="ui-card mt-4 p-5 animate-fade-in">
             <div x-show="loadingStage === 'waiting'" class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
                 <p class="text-xs font-bold">서버가 혼잡하여 진단 순서를 기다리고 있습니다.</p>

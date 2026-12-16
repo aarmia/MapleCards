@@ -130,6 +130,7 @@ class MainEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((beta.status_code, "noindex" in root.text), (404, False))
         for text in ("['hexa', '헥사 강화', '헥사']", "지원 직업", "나이트워커", "가진 솔 에르다 조각"):
             self.assertIn(text, root.text)
+        self.assertRegex(root.text, r"헥사 강화 미지원 직업: <span[^>]*>[^<]*레테")  # 첫 화면: 실측 표가 없는 직업
 
     async def test_static_files_carry_a_cache_lifetime(self):
         async with client() as c:

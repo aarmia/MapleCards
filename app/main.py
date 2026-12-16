@@ -24,7 +24,7 @@ from app.logging_setup import configure_logging
 from app.market_prices import current_json as pricing_json
 from app.rate_limit import RateLimitedError, SlidingWindowRateLimiter, client_ip, hash_ip
 from app.request_tracker import DiagnosticRequestTracker
-from app.scoring_config import GRADES
+from app.scoring_config import CLASSES, GRADES
 from app.scraper import NexonAPIError, NexonAPIHandler
 from app.settings import Settings
 
@@ -167,8 +167,10 @@ async def _page(request: Request, name: str, **extra):
 
 @app.get("/", response_class=HTMLResponse)
 async def read_root(request: Request):
-    # hexa_classes: 헥사 강화 탭의 '지원 직업' 안내
-    return await _page(request, "index.html", hexa_classes=" · ".join(HEXA_CLASSES["classes"]))
+    # hexa_classes: 헥사 강화 탭의 '지원 직업' 안내. hexa_unsupported: 첫 화면의 '미지원 직업' (classes.toml 의 전체 직업 중 실측 표가 없는 직업)
+    every = [name for group in CLASSES.main_stat.raw.values() for name in group] + list(CLASSES.special.raw)
+    return await _page(request, "index.html", hexa_classes=" · ".join(HEXA_CLASSES["classes"]),
+                       hexa_unsupported=" · ".join(name for name in every if name not in HEXA_CLASSES["classes"]))
 
 
 @app.get("/robots.txt", response_class=PlainTextResponse)
