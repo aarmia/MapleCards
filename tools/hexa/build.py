@@ -193,7 +193,8 @@ def effects_of(name, raw, cores, loose):
     """hexa.toml 의 효과 설정에 문구에서 읽은 레벨별 값을 붙입니다. 30레벨 값을 못 읽은 효과는 뺍니다. loose = 연결 스킬이 아니지만 딜이 있는 대상(통계 이름)"""
     names = {skill["name"] for core in cores for skill in core["skills"]} | loose
     built = []
-    for config in HEXA.get("effect", {}).get(name, []):
+    for config in HEXA.get("effect", {}).get(name, []) + [config for config in HEXA.get("effect", {}).get("공용", [])
+                                                         if config["core"] in {core["name"] for core in cores}]:  # 공용 = 직업군 공용 코어
         known = {0: float(config["zero"])}
         for level, text in (raw.get(config["text"]) or {}).items():
             if level <= MAX_LEVEL and (found := re.search(config["pattern"], text)):
@@ -203,7 +204,8 @@ def effects_of(name, raw, cores, loose):
             print(f"   효과 뺌: {config['core']} ({config['pattern']}) · 30레벨 값 {'있음' if MAX_LEVEL in known else '없음'} · 없는 대상 {missing}")
             continue
         values = fill(known)
-        built.append({key: config[key] for key in ("core", "text", "pattern", "base", "uptime", "targets")} | {"values": values})
+        uptime = config["uptime"].get(name, config["uptime"]["default"]) if isinstance(config["uptime"], dict) else config["uptime"]  # 직업별 실측이 있는 공용 효과
+        built.append({key: config[key] for key in ("core", "text", "pattern", "base", "targets", "stat") if key in config} | {"uptime": uptime, "values": values})
         print(f"   효과: {config['core']} → {config['targets'] if config['targets'] == '*' else len(config['targets'])} · 값 {values[0]:g}(0레벨) → {values[-1]:g}(30레벨)"
               f" · 문구로 읽은 레벨 {len(known) - 1}개 (없는 레벨 {[level for level in range(1, MAX_LEVEL + 1) if level not in known]})")
     return built
@@ -285,7 +287,7 @@ def check(records, limit, find, data, idle):
             fn = core_ratio(by_name[core["hexa_core_name"]], core["hexa_core_level"], skills) if core["hexa_core_name"] in by_name else None
             ratios[core["hexa_core_name"]] = fn(core["hexa_core_level"]) if fn else 1.0
         levels = {core["hexa_core_name"]: core["hexa_core_level"] for core in cores}
-        scales = [(effect, effect_scale(effect, levels.get(effect["core"], 0), skills.get(effect["text"]))(levels.get(effect["core"], 0))) for effect in data["effects"]]
+        scales = [(effect, effect_scale(effect, levels.get(effect["core"], 0), skills.get(effect["text"]))(levels.get(effect["core"], 0))) for effect in data["effects"] if not effect.get("stat")]  # 스탯 버프는 기록의 스탯으로 환산하지 않아 검증에서 뺍니다
         restored = 0.0
         for stat in record["result"]["skill_statistic"]:
             target = find(stat["skill_name"])

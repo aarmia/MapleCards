@@ -106,6 +106,19 @@ class HexaPlanTests(unittest.TestCase):
         self.assertEqual(plain["cores"], [])
         self.assertEqual((result["multiplier"], [point[0] for point in result["cores"][0]["points"]]), (round(0.6 + 0.4 * 280 / 382.5, 4), [10, 20, 30]))
 
+    def test_stat_buff_core_is_valued_with_the_character_stats(self):
+        # 스탯 버프 코어 B(자기 딜 없음): 보스 데미지 0 → 60%(레벨당 2), 딜의 절반이 버프 구간에 나옵니다. convert = 보스 데미지 N% → 최종 데미지 N ÷ 4 %
+        classes = {"built": "2026-12-16", "classes": {"시험": {"records": 12, "periods": [6], "third": None, "cores": [
+            {"name": "B", "type": "직업군 공용 코어", "skills": [{"name": "b VI", "share": 0.0}]}],
+            "effects": [{"core": "B", "text": "b VI", "base": 100, "uptime": 0.5, "targets": "*", "stat": "boss", "values": [level * 2.0 for level in range(31)]}]}}}
+        levels = {"character_hexa_core_equipment": [{"hexa_core_name": "B", "hexa_core_level": 10}]}
+        with patch.object(hexa, "HEXA_CLASSES", classes):
+            plain = hexa.plan("시험", levels, {"character_skill": []})
+            result = hexa.plan("시험", levels, {"character_skill": []}, convert=lambda stat, value: value / 4)
+        # 10레벨 100 + 0.5 × 5 = 102.5, 30레벨 100 + 0.5 × 15 = 107.5 → 현재 딜 0.9535, 10 → 30레벨 +4.878%
+        self.assertEqual((result["multiplier"], [(row["core"], row["to"], row["gain"]) for row in result["cores"]]), (0.9535, [("B", 30, 4.878)]))
+        self.assertEqual((plain["cores"], plain["skipped"]), ([], [{"core": "B", "reason": "스탯 버프: 캐릭터 스탯을 읽지 못함"}]))  # 스탯이 없으면 계산에서 뺍니다
+
     def test_build_reads_each_record_once_and_only_post_patch_texts(self):
         # tools/hexa/build.py load: 같은 기록이 두 폴더에 있으면 한 번만 세고, 패치로 수치가 바뀐 스킬은 바뀐 뒤의 문구만 씁니다
         spec = importlib.util.spec_from_file_location("hexa_build", Path(__file__).resolve().parents[1] / "tools/hexa/build.py")

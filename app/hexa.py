@@ -123,11 +123,12 @@ def product(first, second):
     return lambda target: first(target) * second(target)
 
 
-def effect_scale(effect: dict, level: int, own: dict | None = None):
+def effect_scale(effect: dict, level: int, own: dict | None = None, convert=None):
     """효과 하나가 대상 스킬의 딜에 곱하는 배수(30레벨 = 1)를 레벨로 구하는 함수.
 
     대상 스킬의 딜 ∝ base + uptime × 값(레벨). 값은 본인 문구(own)에 있는 현재·다음 레벨은 그대로 쓰고, 나머지는 수집한 레벨별 표입니다.
     pattern 이 없는 효과(build.py 가 문구에서 찾은 "%p" 패시브: 대상 한 개에 값이 여러 개라 평균을 씁니다)는 표만 씁니다.
+    stat 이 있는 효과(스탯 버프: 공격력 · 보스 데미지 · 크리티컬 데미지 · AP 능력치 %)는 값을 convert(stat, 값) = 최종 데미지 %로 바꿔 씁니다.
     """
     known = {}
     if own and effect.get("pattern") and int(own.get("skill_level") or 0) == level:
@@ -136,7 +137,8 @@ def effect_scale(effect: dict, level: int, own: dict | None = None):
                 known[at] = float(found[1])
 
     def strength(target):
-        return effect["base"] + effect["uptime"] * known.get(target, effect["values"][min(target, MAX_LEVEL)])
+        amount = known.get(target, effect["values"][min(target, MAX_LEVEL)])
+        return effect["base"] + effect["uptime"] * (convert(effect["stat"], amount) if effect.get("stat") else amount)
     return lambda target: strength(target) / strength(MAX_LEVEL)
 
 
@@ -145,7 +147,7 @@ def affects(effect: dict, skill: str | None) -> bool:
     return effect["targets"] == "*" or skill in effect["targets"]
 
 
-def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None, combat: dict | None = None) -> dict | None:
+def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None, combat: dict | None = None, convert=None) -> dict | None:
     """헥사 강화 추천: '조각당 딜 증가'가 가장 큰 강화를 하나 고르고, 그만큼 올린 상태에서 다시 고르기를 되풀이한 순서.
 
     그래서 한 번 나온 코어도 그 뒤 강화의 효율이 좋으면 다시 나옵니다. 같은 코어가 잇달아 뽑히면 한 줄로 합칩니다.
@@ -176,7 +178,11 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None, comba
             skipped.append({"core": core["name"], "reason": "스킬 문구를 읽지 못함"})
         cores.append((core, level, share, ratio or (lambda target: 1.0), HEXA["cost"][cost_kind(core, data.get("third"))]))
     now = {core["name"]: level for core, level, _, _, _ in cores}
-    effects = [(effect, effect_scale(effect, now[effect["core"]], texts.get(effect["text"]))) for effect in data.get("effects", [])]
+    # 스탯 버프 효과는 캐릭터 스탯으로 최종 데미지를 구하는 convert 가 있어야 계산합니다 (없으면 그 코어를 계산에서 뺀 코어로 알립니다)
+    effects = [(effect, effect_scale(effect, now[effect["core"]], texts.get(effect["text"]), convert))
+               for effect in data.get("effects", []) if convert or not effect.get("stat")]
+    for name in dict.fromkeys(effect["core"] for effect in data.get("effects", []) if effect.get("stat") and not convert and now[effect["core"]] < MAX_LEVEL):
+        skipped.append({"core": name, "reason": "스탯 버프: 캐릭터 스탯을 읽지 못함"})
     loose = data.get("loose", {})
     # 강화 순서를 만렙까지 따라가며 수천 번 다시 세므로, 딜을 조각으로 나누고 레벨별 값을 표로 만들어 둡니다.
     # 조각 = (딜 비중, 그 딜이 속한 코어 또는 None, 걸리는 효과들의 (효과를 가진 코어, 레벨별 배수 표))
