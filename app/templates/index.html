@@ -1,17 +1,18 @@
 {% extends "base.html" %}
 
-{# 탭 모양은 base.html 의 .ui-tabs. 탭이 둘뿐이라 선택 표시(흰 판)는 버튼 폭을 재지 않고 반 칸 옮깁니다 #}
+{# 탭 모양은 base.html 의 .ui-tabs. 탭 3개: 선택 표시(흰 판)는 버튼 폭을 재지 않고 한 칸씩 옮깁니다 (안내 창의 탭과 같은 방식) #}
 {% macro view_tabs(extra_class) %}
 <div class="{{ extra_class }}">
-    <div class="ui-tabs md:w-auto md:inline-grid grid-cols-2 h-11 md:h-10 bg-neutral-200/70">
-        <template x-for="mode in [['equip', '장비창', '장비창'], ['spec', '스펙업 추천', '스펙업']]" :key="mode[0]">
+    <div class="ui-tabs md:w-auto md:inline-grid grid-cols-3 h-11 md:h-10 bg-neutral-200/70">
+        <template x-for="mode in [['equip', '장비창', '장비창'], ['spec', '스펙업 추천', '스펙업'], ['hexa', '헥사 강화', '헥사']]" :key="mode[0]">
             <button type="button" @click="setViewMode(mode[0])" :aria-pressed="viewMode === mode[0]"
                     class="ui-tab h-9 md:h-8 px-3 md:px-4 text-sm"
                     :class="viewMode === mode[0] ? 'text-neutral-900' : 'hover:text-neutral-700'">
                 <span class="hidden md:inline" x-text="mode[1]"></span><span class="md:hidden" x-text="mode[2]"></span>
             </button>
         </template>
-        <div class="ui-tab-marker w-[calc(50%-0.25rem)]" :class="viewMode === 'spec' ? 'translate-x-full' : ''"></div>
+        <div class="ui-tab-marker w-[calc((100%-0.5rem)/3)]"
+             :style="{ transform: 'translateX(' + ['equip', 'spec', 'hexa'].indexOf(viewMode) * 100 + '%)' }"></div>
     </div>
 </div>
 {% endmacro %}
@@ -37,6 +38,10 @@
 
             <template x-if="viewMode === 'spec'">
                 {% include "components/_spec_up.html" %}
+            </template>
+
+            <template x-if="viewMode === 'hexa'">
+                {% include "components/_hexa.html" %}
             </template>
 
         </div>

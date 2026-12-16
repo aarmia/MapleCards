@@ -19,7 +19,9 @@ from app.calculator import (
 from app.character_profile import build_character_profile
 from app.combat_power import adjust_combat_power
 from app.crit_damage import growth_crit_damage
+from app.damage_index import ReplacementModel
 from app.equip_value import attach_values
+from app.hexa import plan as hexa_plan
 from app.potential import StatContext, best_armor_total, reference_context, standard_context
 from app.preset_optimizer import optimize_presets
 from app.preset_projection import active_items, project_context
@@ -541,12 +543,31 @@ def select_preset_items(item_data, preset_idx):
     return items or item_data.get("item_equipment", [])
 
 
+def _hexa_buff_converter(context, damage):
+    """헥사 스탯 버프 코어의 값 → 최종 데미지(%). 장비 옵션과 같은 전투 중 기준(ReplacementModel)으로 구합니다.
+
+    attack = 공격력·마력, crit = 크리티컬 데미지 %, ap = AP 로 올린 주스탯의 %, boss = 보스 데미지 %(damage = 지금의 데미지 + 보스 데미지 합).
+    주스탯이 특수한 직업(제논 · 데몬어벤져)은 None: 그 코어는 '계산에서 뺀 코어'로 알립니다.
+    """
+    try:
+        model = ReplacementModel(context)
+    except ValueError:
+        return None
+
+    def convert(stat, value):
+        if stat == "boss":
+            return 100 * value / (100 + damage)
+        option = {"attack": {model.attack_key: value}, "crit": {"crit": value}, "ap": {context.main_stat: context.ap_stat * value / 100}}[stat]
+        return model.gain({}, option, cooldown=False)
+    return convert
+
+
 def build_report(character_name, basic_info, item_data, stat_data, unsupported=None, extras=None):
     """기본정보·장비·스탯 응답으로 진단 결과 전체를 만듭니다.
 
     /check-items 응답이 이 함수를 그대로 사용합니다.
     unsupported 에 Counter 를 주면 점수에 반영하지 못한 옵션을 (종류, 옵션)별로 세어 넣습니다.
-    extras 는 심볼·하이퍼스탯·유니온·유니온 아티팩트·어빌리티·링크·헥사 스탯·세트 효과 응답(scraper.STAT_EXTRA_ENDPOINTS 의 키)입니다. 없으면 레벨로 추정합니다.
+    extras 는 심볼·하이퍼스탯·유니온·유니온 아티팩트·어빌리티·링크·헥사 스탯·세트 효과·헥사 코어·6차 스킬 응답(scraper.STAT_EXTRA_ENDPOINTS 의 키)입니다. 없으면 레벨로 추정합니다.
     """
     char_class = basic_info.get("character_class")
     char_level = int(basic_info.get("character_level") or 0)
@@ -628,5 +649,10 @@ def build_report(character_name, basic_info, item_data, stat_data, unsupported=N
         },
         "overall": overall_review,
         "spec_up": spec_up,
+        # 헥사 10·20·30레벨 추가 효과(방무·보공)는 스펙업 추천과 같은 전투 중 스탯·보스 방어율로 계산합니다
+        "hexa": hexa_plan(char_class, (extras or {}).get("hexa_core"), (extras or {}).get("hexa_skill"), combat={
+            "remaining": profile["weapon"].remaining_defense, "defense": POTENTIAL.weapon.boss_defense / 100,
+            "damage": profile["weapon"].damage + profile["weapon"].boss_damage + POTENTIAL.weapon.buff.boss_damage_extra},
+            convert=_hexa_buff_converter(profile["context"], profile["weapon"].damage + profile["weapon"].boss_damage + POTENTIAL.weapon.buff.boss_damage_extra)),
         "results": all_sorted_results,
     }
