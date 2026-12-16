@@ -33,6 +33,16 @@ class HexaPlanTests(unittest.TestCase):
         # 0.5 × (215 − 200)/390 ÷ (0.3 + 0.5 × 200/390 + 0.2 × 119/160) = 2.727%
         self.assertEqual(result["cores"][0]["gain"], 2.727)
 
+    def test_skill_unlocked_at_30_counts_only_there(self):
+        classes = {"built": "2026-12-16", "classes": {"시험": {"records": 12, "periods": [6], "third": None, "cores": [
+            {"name": "솔 헤카테", "type": "공용 코어", "skills": [{"name": "b", "share": 0.08, "p1": 100, "p30": 390}, {"name": "솔 헤카테 : 플레게톤", "share": 0.02}]},
+        ]}}}
+        levels = {"character_hexa_core_equipment": [{"hexa_core_name": "솔 헤카테", "hexa_core_level": 29}]}
+        with patch.object(hexa, "HEXA_CLASSES", classes):
+            result = hexa.plan("시험", levels, {"character_skill": []})
+        # 29레벨 딜 = 0.9 + 0.08 × 380/390 (플레게톤 0.02 는 아직 없음) = 0.97795, 30레벨이 되면 1
+        self.assertEqual((result["multiplier"], result["cores"][0]["to"], result["cores"][0]["gain"]), (0.9779, 30, 2.255))
+
 
 if __name__ == "__main__":
     unittest.main()

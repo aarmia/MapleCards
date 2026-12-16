@@ -77,14 +77,19 @@ def core_ratio(core: dict, level: int, texts: dict):
     if core["type"] == "강화 코어":
         boost = HEXA["boost"]
         return lambda target: (100 + boost[target]) / (100 + boost[MAX_LEVEL])
-    parts = [(skill["share"], ratio) for skill in core["skills"] if (ratio := skill_ratio(skill, level, texts.get(skill.get("text") or skill["name"])))]
+    unlock = HEXA["unlock"]
+    parts = [(skill["share"], ratio) for skill in core["skills"]
+             if skill["name"] not in unlock and (ratio := skill_ratio(skill, level, texts.get(skill.get("text") or skill["name"])))]
     if not parts:
         return None
     # 문구를 못 읽은 연결 스킬(예: 값이 0으로 내려오는 솔 헤카테 본체)은 같은 코어의 읽은 스킬과 같은 비율로 자란다고 봅니다.
     known = sum(share for share, _ in parts)
     weights = [(share if known else 1, ratio) for share, ratio in parts]  # 비중이 전부 0이면(보스전에서 안 쓰는 코어) 똑같이 나눕니다
     weight = sum(w for w, _ in weights)
-    return lambda target: sum(w * ratio(target) for w, ratio in weights) / weight
+    # 코어가 정해진 레벨이 돼야 생기는 스킬(예: 30레벨의 플레게톤)의 비중은 그 전 레벨에서 뺍니다
+    total = sum(skill["share"] for skill in core["skills"])
+    locked = [(skill["share"] / total, unlock[skill["name"]]) for skill in core["skills"] if total and skill["name"] in unlock]
+    return lambda target: sum(w * ratio(target) for w, ratio in weights) / weight * (1 - sum(part for part, at in locked if target < at))
 
 
 def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> dict | None:
