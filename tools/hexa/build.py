@@ -8,11 +8,14 @@
 - cores: 코어 이름·종류·연결 스킬. 연결 스킬마다
     share = 헥사 만렙 기록에서 그 스킬이 차지한 딜 비중의 중앙값 (전체 합이 1이 되게 맞춤. 코어에 안 잡힌 딜은 1 − 합)
     p30 · p1 = 문구의 '데미지% × 타수' 합 (30레벨 · 1레벨). 1레벨 문구가 없으면 가장 낮은 레벨에서 직선으로 늘립니다
-    p0 = 마스터리 코어를 안 찍었을 때 쓰는 4차 스킬의 같은 값
+    p0 = 마스터리 코어·공용 코어를 안 찍었을 때 쓰는 4차·5차 스킬(이름에서 ' VI'를 뗀 스킬)의 같은 값. 1레벨 값보다 크면 1레벨 값
+    flat = 다른 코어의 "%p" 패시브가 이 스킬에 더해 주는 데미지 ÷ 이 스킬의 타격당 데미지 (둘 다 30레벨)
     text = 문구를 읽을 스킬 이름 (연결 스킬 이름과 다를 때만)
 - third: 세 번째 스킬 코어 이름 (비용표가 다릅니다)
 - effects: 다른 스킬의 딜을 바꾸는 효과. hexa.toml 의 [[effect.직업]] 설정에 문구에서 읽은 레벨별 값(values, 0~30레벨)을 붙입니다.
-    문구를 못 모은 레벨은 양옆 값 사이를 직선으로 채웁니다
+    문구를 못 모은 레벨은 양옆 값 사이를 직선으로 채웁니다.
+    문구의 "[패시브 효과 : ○○ 데미지 N%p 증가]"는 설정 없이 찾아 넣습니다 (pattern 없음. passives_of 참고)
+- loose: 코어의 연결 스킬이 아닌데 효과의 대상인 스킬(4차 파이널 어택 등)의 통계 이름 → 딜 비중
 검증: 기록마다 '헥사를 만렙으로 되돌린 DPS ÷ 전투력'이 만렙 기록의 값과 같아지는지 봅니다 (허수아비 방어율 380% 가정).
 """
 import collections
@@ -29,6 +32,9 @@ from app.hexa import HEXA, MAX_LEVEL, affects, core_ratio, effect_scale, power  
 
 sys.stdout.reconfigure(encoding="utf-8")
 DUMMY_DEFENSE = 3.8
+_PASSIVE = re.compile(r"\[패시브 효과 : ([^\[\]]+)\]")
+_ITEM = re.compile(r"(.+?)의? (?:스킬 )?데미지 (\d+(?:\.\d+)?)%p(?: 증가)?")  # "스나이핑 VI 데미지 90%p" · "블래스트 VI의 데미지 80%p 증가"
+_DAMAGE = re.compile(r"(\d+(?:\.\d+)?)%의? (?:폭발 )?데미지")  # 타격 한 번의 데미지%
 
 
 def load(folders, classes):
@@ -94,6 +100,65 @@ def matcher(cores, alias):
     return find
 
 
+def fill(known):
+    """레벨 → 값 을 0~30레벨 표로. 빈 레벨은 양옆 값 사이를 직선으로 채웁니다."""
+    marks, values = sorted(known), []
+    for level in range(MAX_LEVEL + 1):
+        low, high = max(mark for mark in marks if mark <= level), min(mark for mark in marks if mark >= level)
+        values.append(round(known[low] + (known[high] - known[low]) * (level - low) / ((high - low) or 1), 2))
+    return values
+
+
+def passive_items(text):
+    return [(found[1], float(found[2])) for clause in _PASSIVE.findall((text or "").replace("\n", " "))
+            for part in clause.split(", ") if (found := _ITEM.fullmatch(part.strip()))]
+
+
+def passives_of(raw, cores, find):
+    """문구의 "[패시브 효과 : ○○ 데미지 N%p 증가]"를 효과로 바꿉니다. (효과 목록, 연결 스킬이 아닌 대상 이름들)
+
+    대상의 딜 ∝ (대상 문구의 타격당 데미지% 평균 + 다른 코어의 같은 패시브 30레벨 값) + 이 패시브의 값(레벨).
+    한 대상에 값이 여러 개면("스나이핑 VI 90%p, 인핸스 스나이핑 VI 132%p …") 평균을 씁니다: 구성 타격의 실제 사용 비율은 모릅니다.
+    대상 이름은 뒤 낱말을 떼어 가며 연결 스킬·alias 에서 찾습니다 ("인핸스 스나이핑 VI 추가타" → "인핸스 스나이핑 VI").
+    """
+    def resolve(item):
+        words = item.split(" ")
+        return next((target for end in range(len(words), 0, -1) if (target := find(" ".join(words[:end])))), None)
+
+    source_of = {skill["name"]: skill.get("text") or skill["name"] for core in cores for skill in core["skills"]}
+    found = {}  # (코어, 문구 스킬, 대상) → 레벨 → [값…]
+    for core in cores:
+        for source in dict.fromkeys(source_of[skill["name"]] for skill in core["skills"]):
+            for level, text in (raw.get(source) or {}).items():
+                for item, value in passive_items(text) if level <= MAX_LEVEL else []:
+                    found.setdefault((core["name"], source, resolve(item) or item), {}).setdefault(level, []).append(value)
+            origin = raw.get(source.removesuffix(" VI")) if source.endswith(" VI") else None  # 0레벨 = 4차 원본의 같은 대상 값
+            for item, value in passive_items(origin[max(origin)]) if origin else []:
+                key = (core["name"], source, resolve(item) or resolve(item + " VI") or item)
+                if key in found:
+                    found[key].setdefault(0, []).append(value)
+    tables = {key: fill({0: 0.0} | {level: statistics.mean(values) for level, values in levels.items()})
+              for key, levels in found.items() if MAX_LEVEL in levels}
+    built, loose, flat = [], set(), collections.Counter()
+    for (core, source, target), values in tables.items():
+        text = raw.get(source_of.get(target, target)) or {}
+        top = max((level for level in text if level <= MAX_LEVEL), default=max(text, default=0))  # 4차 스킬은 30레벨이 넘습니다
+        hits = [float(value) for value in _DAMAGE.findall(text[top])] if text else []
+        if not hits:
+            print(f"   패시브 뺌: {core} → {target} (대상 문구에서 데미지%를 못 읽음)")
+            continue
+        others = sum(other[MAX_LEVEL] for key, other in tables.items() if key[2] == target and key != (core, source, target))
+        built.append({"core": core, "text": source, "base": round(statistics.mean(hits) + others, 2), "uptime": 1, "targets": [target], "values": values})
+        flat[target] += values[-1] / statistics.mean(hits)
+        if target not in source_of:
+            loose.add(target)
+        print(f"   패시브: {core} → {target}{'' if target in source_of else ' (연결 스킬 아님)'} · 값 {values[0]:g} → {values[-1]:g}%p · 바탕 {built[-1]['base']:g}%"
+              f" · 문구로 읽은 레벨 {len(found[(core, source, target)]) - (0 in found[(core, source, target)])}개")
+    for skill in (skill for core in cores for skill in core["skills"] if flat[skill["name"]]):
+        skill["flat"] = round(flat[skill["name"]], 4)
+    return built, loose
+
+
 def effects_of(name, raw, cores):
     """hexa.toml 의 효과 설정에 문구에서 읽은 레벨별 값을 붙입니다. 30레벨 값을 못 읽은 효과는 뺍니다."""
     names = {skill["name"] for core in cores for skill in core["skills"]}
@@ -107,11 +172,7 @@ def effects_of(name, raw, cores):
         if MAX_LEVEL not in known or missing or config["core"] not in {core["name"] for core in cores}:
             print(f"   효과 뺌: {config['core']} ({config['pattern']}) · 30레벨 값 {'있음' if MAX_LEVEL in known else '없음'} · 없는 대상 {missing}")
             continue
-        marks = sorted(known)
-        values = []
-        for level in range(MAX_LEVEL + 1):
-            low, high = max(mark for mark in marks if mark <= level), min(mark for mark in marks if mark >= level)
-            values.append(round(known[low] + (known[high] - known[low]) * (level - low) / ((high - low) or 1), 2))
+        values = fill(known)
         built.append({key: config[key] for key in ("core", "text", "pattern", "base", "uptime", "targets")} | {"values": values})
         print(f"   효과: {config['core']} → {config['targets'] if config['targets'] == '*' else len(config['targets'])} · 값 {values[0]:g}(0레벨) → {values[-1]:g}(30레벨)"
               f" · 문구로 읽은 레벨 {len(known) - 1}개 (없는 레벨 {[level for level in range(1, MAX_LEVEL + 1) if level not in known]})")
@@ -120,8 +181,9 @@ def effects_of(name, raw, cores):
 
 def build(name, records, bank, raw, alias):
     full = max((view(record)[1] for record in records), key=len)  # 코어를 전부 연 기록의 구성을 기준으로 삼습니다
-    limit = len(full) * MAX_LEVEL - HEXA["rule"]["max_gap"]
-    top = [record for record in records if sum(core["hexa_core_level"] for core in view(record)[1]) >= limit]
+    idle = set(HEXA.get("idle", {}).get(name, []))  # 딜이 없어 랭커도 안 올리는 코어는 만렙 판정에서 뺍니다
+    limit = sum(core["hexa_core_name"] not in idle for core in full) * MAX_LEVEL - HEXA["rule"]["max_gap"]
+    top = [record for record in records if level_sum(view(record)[1], idle) >= limit]
     find = matcher(full, alias)
     shares, loose = collections.defaultdict(list), collections.Counter()
     for record in top:
@@ -135,13 +197,13 @@ def build(name, records, bank, raw, alias):
             shares[target].append(row[target])
     median = {target: statistics.median(values) for target, values in shares.items()}
     scale = sum(median.values())
-    cores, crooked = [], []
+    cores, crooked, capped = [], [], []
     for core in full:
         skills = []
-        for link in core["linked_skill"]:
-            skill = {"name": link["hexa_skill_id"], "share": round(median[link["hexa_skill_id"]] / scale, 5)}
+        for linked in dict.fromkeys(link["hexa_skill_id"] for link in core["linked_skill"]):  # API 가 같은 연결 스킬을 두 번 주는 코어가 있습니다
+            skill = {"name": linked, "share": round(median[linked] / scale, 5)}
             levels = bank.get(skill["name"]) or {}
-            if not levels and bank.get(core["hexa_core_name"]):  # 문구가 코어 이름 한 줄에 모여 있는 스킬 (예: 초식 여러 개짜리 어센트 스킬)
+            if not levels and core["hexa_core_type"] != "강화 코어" and bank.get(core["hexa_core_name"]):  # 문구가 코어 이름 한 줄에 모여 있는 스킬 (예: 초식 여러 개짜리 어센트 스킬)
                 levels, skill["text"] = bank[core["hexa_core_name"]], core["hexa_core_name"]
             if core["hexa_core_type"] != "강화 코어" and MAX_LEVEL in levels:
                 low = min(levels)
@@ -150,9 +212,12 @@ def build(name, records, bank, raw, alias):
                 bend = max(abs(value - (skill["p1"] + (skill["p30"] - skill["p1"]) * (level - 1) / (MAX_LEVEL - 1))) / skill["p30"] for level, value in levels.items())
                 if bend > 0.02:
                     crooked.append(f"{skill['name']} {bend * 100:.1f}%")
-                base = bank.get(skill["name"].removesuffix(" VI")) if core["hexa_core_type"] == "마스터리 코어" and skill["name"].endswith(" VI") else None
+                base = bank.get(skill["name"].removesuffix(" VI")) if core["hexa_core_type"] in ("마스터리 코어", "공용 코어") and skill["name"].endswith(" VI") else None
                 if base:
-                    skill["p0"] = base[max(base)]
+                    # 원본 문구가 타격 구성이 달라 1레벨보다 크게 읽히면 비교할 수 없으니 1레벨 값으로 둡니다 (그 스킬의 0→1 이득을 0으로 보는 보수적 가정)
+                    skill["p0"] = min(base[max(base)], skill["p1"])
+                    if base[max(base)] > skill["p1"]:
+                        capped.append(skill["name"])
             skills.append(skill)
         cores.append({"name": core["hexa_core_name"], "type": core["hexa_core_type"], "skills": skills})
     third = [core["name"] for core in cores if core["type"] == "스킬 코어"][2:3]
@@ -161,13 +226,23 @@ def build(name, records, bank, raw, alias):
     print(f"   코어에 잡힌 딜 {(1 - median[None] / scale) * 100:.1f}% · 안 잡힌 스킬(1% 이상, 기록 수): {dict(loose.most_common(6))}")
     unread = [skill["name"] for core in cores if core["type"] != "강화 코어" for skill in core["skills"] if "p30" not in skill and skill["share"] > 0]
     print(f"   문구를 못 읽은 연결 스킬(딜 있음): {unread}")
-    print(f"   직선에서 2% 넘게 벗어난 스킬: {crooked or '없음'}")
-    data["effects"] = effects_of(name, raw, cores)
-    check(records, limit, find, data)
+    print(f"   직선에서 2% 넘게 벗어난 스킬: {crooked or '없음'} · 0레벨 값을 1레벨 값으로 둔 스킬: {capped or '없음'}")
+    passives, loose = passives_of(raw, cores, find)
+    shares = {stat: round(statistics.median(sum(row["damage"] for row in record["result"]["skill_statistic"] if row["skill_name"] == stat)
+                                            / record["result"]["total_damage"] for record in top) / scale, 5) for stat in sorted(loose)}
+    data["effects"] = effects_of(name, raw, cores) + [effect for effect in passives if shares.get(effect["targets"][0], 1)]
+    if any(shares.values()):
+        data["loose"] = {stat: share for stat, share in shares.items() if share}
+        print(f"   연결 스킬이 아닌 효과 대상: {data['loose']}")
+    check(records, limit, find, data, idle)
     return data
 
 
-def check(records, limit, find, data):
+def level_sum(cores, idle):
+    return sum(core["hexa_core_level"] for core in cores if core["hexa_core_name"] not in idle)
+
+
+def check(records, limit, find, data, idle):
     by_name = {core["name"]: core for core in data["cores"]}
     owner = {skill["name"]: core["name"] for core in data["cores"] for skill in core["skills"]}
     rows = []
@@ -184,14 +259,14 @@ def check(records, limit, find, data):
             target = find(stat["skill_name"])
             factor = ratios.get(owner.get(target)) or 1.0
             for effect, scale in scales:
-                if affects(effect, target):
+                if affects(effect, target or stat["skill_name"]):
                     factor *= scale
             restored += stat["damage"] / factor
         try:
             constant = record["result"]["total_dps"] / float(stats["전투력"]) / max(0.01, 1 - DUMMY_DEFENSE * (1 - float(stats["방어율 무시"]) / 100))
         except (KeyError, ValueError):
             continue
-        rows.append((sum(core["hexa_core_level"] for core in cores), constant, record["result"]["total_damage"] / restored, record["replay"]["period_no"]))
+        rows.append((level_sum(cores, idle), constant, record["result"]["total_damage"] / restored, record["replay"]["period_no"]))
     for period in sorted({row[3] for row in rows}):
         group = [row for row in rows if row[3] == period]
         top = [row[1] for row in group if row[0] >= limit]
@@ -208,7 +283,7 @@ def check(records, limit, find, data):
 
 def main():
     folders = [arg for arg in sys.argv[1:] if not arg.startswith("--") and arg != sys.argv[sys.argv.index("--classes") + 1]]
-    classes = sys.argv[sys.argv.index("--classes") + 1].split(",")
+    classes = re.split(r",(?![^(]*\))", sys.argv[sys.argv.index("--classes") + 1])  # 괄호 안의 쉼표는 이름의 일부: 아크메이지(불,독)
     records, texts, raws, boosts = load(folders, classes)
     wrong = {level: values for level, values in sorted(boosts.items()) if values != {HEXA["boost"][level]}}
     print(f"강화 코어 문구 {len(boosts)}개 레벨 확인 (빠진 레벨 {[level for level in range(1, MAX_LEVEL + 1) if level not in boosts]}) · hexa.toml boost 와 다른 레벨: {wrong or '없음'}")

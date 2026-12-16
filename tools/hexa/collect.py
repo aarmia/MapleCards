@@ -2,7 +2,8 @@
 캐릭터 이름은 저장·출력하지 않고 '직업-쪽-순번' 라벨만 씁니다.
 
 사용: python tools/hexa/collect.py <출력 폴더> <직업[=랭킹 값]:시작쪽:끝쪽,…> [--target N] [--min-period P]
-  예: python tools/hexa/collect.py data 렌:1:25,나이트워커=기사단-나이트워커:1:12
+  예: python tools/hexa/collect.py data 렌:1:25,나이트워커=기사단-나이트워커:1:12,아크메이지(불,독)=마법사-아크메이지(불,독):1:3
+  직업 사이는 쉼표로 나눕니다 (괄호 안의 쉼표는 이름의 일부). 같은 직업을 쪽 범위만 달리해 여러 번 적을 수 있습니다.
   랭킹 값   /ranking/overall 의 class 값. 안 주면 '<직업>-전체 전직'. 하위 직업이 있는 계열은 '기사단-나이트워커'처럼 줘야 하고,
             틀린 값을 주면 API 가 전체 랭킹을 돌려줍니다 (그래서 기록 속 직업이 다르면 버리고 건수를 출력합니다).
   --target  직업마다 '헥사 만렙이 아닌' 기록을 이만큼 모으면 멈춥니다 (기본 40). 만렙 기록은 상위 쪽에서 함께 모입니다.
@@ -13,6 +14,7 @@ API 키는 .env 의 NEXON_API_KEY 를 쓰며 출력하지 않습니다. 랭커 1
 import datetime as dt
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -47,10 +49,10 @@ def main() -> None:
     client = httpx.Client(base_url="https://open.api.nexon.com/maplestory/v1",
                           headers={"x-nxopen-api-key": os.environ["NEXON_API_KEY"]}, timeout=20)
     date = (dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date() - dt.timedelta(days=1)).isoformat()
-    calls = 0
+    calls = limited = 0
 
     def get(path, **params):
-        nonlocal calls
+        nonlocal calls, limited
         for attempt in range(4):
             time.sleep(0.05)
             calls += 1
@@ -60,12 +62,13 @@ def main() -> None:
                 time.sleep(3)
                 continue
             if response.status_code == 429:
+                limited += 1
                 time.sleep(2 + attempt * 3)
                 continue
             return response.json() if response.status_code == 200 else None
         return None
 
-    for spec in sys.argv[2].split(","):
+    for spec in re.split(r",(?![^(]*\))", sys.argv[2]):
         head, first, last = spec.rsplit(":", 2)
         name, _, rank = head.partition("=")
         low = sum(json.loads(path.read_text(encoding="utf-8")).get("core_sum", MAX_CORE_SUM) < MAX_CORE_SUM for path in (out / "replays").glob(f"{name}-*.json"))
@@ -107,7 +110,7 @@ def main() -> None:
                 (out / "replays" / f"{label}.json").write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
                 found += 1
                 low += core_sum < MAX_CORE_SUM
-            print(f"{name} {page}쪽: 기록 {found}개 (다른 직업 기록 {other}개 버림), 만렙 미만 누적 {low}/{target}, 누적 호출 {calls}회", flush=True)
+            print(f"{name} {page}쪽: 기록 {found}개 (다른 직업 기록 {other}개 버림), 만렙 미만 누적 {low}/{target}, 누적 호출 {calls}회 (호출 한도 초과 {limited}회)", flush=True)
 
 
 if __name__ == "__main__":

@@ -32,16 +32,24 @@
             <p x-show="!report?.hexa?.cores?.length" class="mt-3 text-sm text-neutral-600">올릴 수 있는 코어가 없습니다.</p>
             <ol class="mt-3 divide-y divide-neutral-200">
                 <template x-for="(row, index) in (report?.hexa?.cores || [])" :key="row.core">
-                    <li class="py-2.5 flex items-start gap-3">
-                        <span class="w-5 shrink-0 text-sm font-bold text-neutral-500 tabular-nums" x-text="index + 1"></span>
+                    <li class="py-3 flex items-start gap-3">
+                        <span class="w-5 shrink-0 pt-2.5 text-sm font-bold text-neutral-500 tabular-nums" x-text="index + 1"></span>
+                        <!-- 코어의 스킬 아이콘: 본인 스킬 조회에 있는 것만 나옵니다 (아직 열지 않은 코어는 빈 칸) -->
+                        <span class="w-10 h-10 shrink-0 rounded-md border border-neutral-200 bg-neutral-50 flex items-center justify-center overflow-hidden">
+                            <template x-if="row.icon"><img :src="row.icon" class="w-8 h-8 object-contain" alt=""></template>
+                        </span>
+                        <!-- 좁은 화면에서는 오르는 수치가 이름 아래로 내려갑니다 (이름이 여러 줄로 쪼개지지 않게) -->
+                        <div class="min-w-0 flex-1 sm:flex sm:items-start sm:gap-3">
                         <div class="min-w-0 flex-1">
                             <p class="font-bold text-neutral-800 leading-snug break-keep" x-text="row.core"></p>
-                            <p class="mt-0.5 text-xs font-medium text-neutral-500"
-                               x-text="row.type + ' · Lv ' + row.level + ' → ' + row.to + ' · 조각 ' + row.fragments.toLocaleString() + '개 · 솔 에르다 ' + row.erda + '개'"></p>
+                            <p class="mt-0.5 text-xs font-medium text-neutral-500"><span x-text="row.type + ' · Lv ' + row.level + ' → '"></span><b class="text-sm font-bold text-neutral-900 tabular-nums" x-text="'Lv ' + row.to"></b></p>
+                            <p class="mt-1 text-xs font-medium text-neutral-500 tabular-nums" x-text="'솔 에르다 조각 ' + row.fragments.toLocaleString() + '개'"></p>
+                            <p class="text-xs font-medium text-neutral-500 tabular-nums" x-text="'솔 에르다 ' + row.erda + '개'"></p>
                         </div>
-                        <div class="shrink-0 text-right">
+                        <div class="mt-1.5 sm:mt-0 shrink-0 sm:text-right">
                             <p class="font-bold text-neutral-800 tabular-nums" x-text="'최종뎀 +' + row.gain.toFixed(2) + '%'"></p>
                             <p class="mt-0.5 text-xs font-medium text-neutral-500 tabular-nums" x-text="'조각 100개당 +' + row.per_100.toFixed(2) + '%'"></p>
+                        </div>
                         </div>
                     </li>
                 </template>
@@ -75,7 +83,7 @@
 
         <ul x-show="report?.hexa?.supported" class="ui-card p-4 md:p-5 list-disc pl-9 md:pl-10 space-y-1.5 text-xs text-neutral-600 leading-relaxed break-keep">
             <li>스킬을 쓰는 순서와 횟수는 랭커와 같다고 봅니다. 내 조작과 쿨타임 감소에 따라 실제 비중은 다를 수 있습니다.</li>
-            <li>스킬 설명에 없는 효과(스킬 코어의 10·20·30레벨 추가 효과, 버프형 최종 데미지)와 헥사 스탯은 계산하지 않습니다.</li>
+            <li>스킬 코어의 10·20·30레벨 추가 효과(방어율 무시·보스 데미지), 재사용 대기시간 감소, 헥사 스탯은 계산하지 않습니다. 다른 스킬의 딜을 올리는 버프·패시브는 확인한 것만 반영합니다.</li>
             <li>다음 1레벨과 다음 10·20·30레벨 가운데 조각당 효율이 높은 쪽을 보여 줍니다. 강화 비용은 비공식 자료 기준입니다.</li>
         </ul>
     </div>

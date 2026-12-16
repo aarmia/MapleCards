@@ -26,14 +26,14 @@ class HexaPlanTests(unittest.TestCase):
         self.assertEqual(result["table"][0], {"core": "M", "type": "마스터리 코어", "level": 10, "share": 50.0, "now": 48.7})
 
     def test_own_skill_text_replaces_the_estimate(self):
-        skill = {"skill_name": "m VI", "skill_level": 10, "skill_effect": "200%의 데미지로 1번 공격", "skill_effect_next": "215%의 데미지로 1번 공격"}
+        skill = {"skill_name": "m VI", "skill_level": 10, "skill_effect": "200%의 데미지로 1번 공격", "skill_effect_next": "215%의 데미지로 1번 공격", "skill_icon": "m.png"}
         with patch.object(hexa, "HEXA_CLASSES", CLASSES):
             result = hexa.plan("시험", LEVELS, {"character_skill": [skill]})
             self.assertEqual(hexa.plan("없는 직업", LEVELS, {}), {"supported": False})
             self.assertIsNone(hexa.plan("시험", None, None))
             self.assertIsNone(hexa.plan("시험", {"character_hexa_core_equipment": []}, {}))  # 6차 전직 전
         # 0.5 × (215 − 200)/390 ÷ (0.3 + 0.5 × 200/390 + 0.2 × 119/160) = 2.727%
-        self.assertEqual(result["cores"][0]["gain"], 2.727)
+        self.assertEqual((result["cores"][0]["gain"], result["cores"][0]["icon"], result["cores"][1]["icon"]), (2.727, "m.png", None))
 
     def test_skill_unlocked_at_30_counts_only_there(self):
         classes = {"built": "2026-12-16", "classes": {"시험": {"records": 12, "periods": [6], "third": None, "cores": [
@@ -63,6 +63,20 @@ class HexaPlanTests(unittest.TestCase):
         self.assertEqual(own["cores"][0]["gain"], 1.25)  # 본인 문구의 다음 레벨 값 13%: 0.5 × 3/130 ÷ 0.9231
         # 솔 야누스·솔 헤카테가 아닌 공용 코어는 직업군 공용 코어 비용표 (0→1 조각 90개)
         self.assertEqual(hexa.HEXA["cost"][hexa.cost_kind({"type": "공용 코어", "name": "판테온 VI"}, None)]["fragments"][0], 90)
+
+    def test_passive_core_is_valued_by_a_skill_outside_the_cores(self):
+        # P 는 자기 딜이 없고, 코어 밖 스킬 "파이널 어택"(비중 20%, 바탕 200%)의 데미지를 레벨당 2%p 올립니다 (문구 패턴 없이 표만).
+        # "m VI" 는 다른 패시브가 자기 수치의 절반(flat 0.5)을 더해 주므로 레벨이 낮아도 그만큼 덜 깎입니다.
+        classes = {"built": "2026-12-16", "classes": {"시험": {"records": 12, "periods": [6], "third": None, "cores": [
+            {"name": "M", "type": "마스터리 코어", "skills": [{"name": "m VI", "share": 0.5, "p1": 100, "p30": 390, "flat": 0.5}]},
+            {"name": "P", "type": "마스터리 코어", "skills": [{"name": "p VI", "share": 0.0}]},
+        ], "effects": [{"core": "P", "text": "p VI", "base": 200, "uptime": 1, "targets": ["파이널 어택"], "values": [level * 2.0 for level in range(31)]}],
+            "loose": {"파이널 어택": 0.2}}}}
+        levels = {"character_hexa_core_equipment": [{"hexa_core_name": "M", "hexa_core_level": 10}, {"hexa_core_name": "P", "hexa_core_level": 29}]}
+        with patch.object(hexa, "HEXA_CLASSES", classes):
+            result = hexa.plan("시험", levels, {"character_skill": []})
+        # 현재 딜 = 0.3 + 0.2 × 258/260 + 0.5 × (190/390 + 0.5)/1.5 = 0.8275. P 29→30: 0.2 × 2/260 ÷ 0.8275 = 0.186%
+        self.assertEqual((result["multiplier"], {row["core"]: (row["to"], row["gain"]) for row in result["cores"]}["P"]), (0.8275, (30, 0.186)))
 
 
 if __name__ == "__main__":

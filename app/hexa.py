@@ -3,7 +3,7 @@
 연무장 실측(헥사 만렙 랭커의 스킬별 딜 비중, app/data/hexa_classes.json)에 스킬 문구의 레벨별 수치를 곱해
 '어느 코어를 올리면 조각 1개당 딜이 가장 많이 오르는지'를 고릅니다.
 스킬 순서 시뮬레이터가 아닙니다: 비중은 실측 중앙값이고, 레벨이 바뀌면 그 스킬의 배수만 달라진다고 봅니다.
-다른 스킬의 딜을 올리는 코어(복제 딜·최종 데미지 패시브·시한 버프)는 대상 스킬에 곱하는 배수로 계산합니다 (effect_scale).
+다른 스킬의 딜을 올리는 코어(복제 딜·최종 데미지 패시브·시한 버프·"○○ 데미지 N%p 증가" 패시브)는 대상 스킬에 곱하는 배수로 계산합니다 (effect_scale).
 """
 import json
 import re
@@ -13,12 +13,17 @@ from app.scoring_config import DATA_DIR, ConfigError, load_toml
 MAX_LEVEL = 30
 # "330%의 데미지로 2번" · (4차 문구) "150%의 데미지로 최대 4명의 적을 2번"
 _HIT = re.compile(r"(\d+(?:\.\d+)?)%의? 데미지로 (?:최대 \d+명의 적을 )?(\d+)번")
+# 타수 없이 적힌 문구: "발당 575%의 데미지" · "520% 데미지의 표창 3개" · "695%의 추가타"
+_SINGLE = re.compile(r"(\d+(?:\.\d+)?)%의? (?:데미지|추가타)")
 _ALL_CLASS_COMMON = ("솔 야누스", "솔 헤카테")  # 그 밖의 공용 코어는 직업군 공용 코어(시그너스 팔랑크스 VI 등)이고 비용표가 다릅니다
 
 
 def power(text) -> float:
     """스킬 문구의 '데미지 N% × M번' 합. 같은 스킬의 레벨 간 비율에만 씁니다 (구성 타수의 실제 사용 비율은 모릅니다)."""
-    return sum(float(damage) * int(hits) for damage, hits in _HIT.findall(text or ""))
+    hits = _HIT.findall(text or "")
+    if not hits:  # 타수가 적힌 타격이 하나도 없을 때만 데미지%의 합을 씁니다
+        return sum(map(float, _SINGLE.findall(text or "")))
+    return sum(float(damage) * int(count) for damage, count in hits)
 
 
 def _load():
@@ -79,7 +84,8 @@ def core_ratio(core: dict, level: int, texts: dict):
         boost = HEXA["boost"]
         return lambda target: (100 + boost[target]) / (100 + boost[MAX_LEVEL])
     unlock = HEXA["unlock"]
-    parts = [(skill["share"], ratio) for skill in core["skills"]
+    # flat = 다른 코어의 "%p" 패시브가 이 스킬에 더해 주는 몫(자기 30레벨 수치 대비). 코어 레벨과 무관하게 더해지므로 그만큼 덜 깎입니다
+    parts = [(skill["share"], lambda target, ratio=ratio, flat=skill.get("flat", 0.0): (ratio(target) + flat) / (1 + flat)) for skill in core["skills"]
              if skill["name"] not in unlock and (ratio := skill_ratio(skill, level, texts.get(skill.get("text") or skill["name"])))]
     if not parts:
         return None
@@ -97,9 +103,10 @@ def effect_scale(effect: dict, level: int, own: dict | None = None):
     """효과 하나가 대상 스킬의 딜에 곱하는 배수(30레벨 = 1)를 레벨로 구하는 함수.
 
     대상 스킬의 딜 ∝ base + uptime × 값(레벨). 값은 본인 문구(own)에 있는 현재·다음 레벨은 그대로 쓰고, 나머지는 수집한 레벨별 표입니다.
+    pattern 이 없는 효과(build.py 가 문구에서 찾은 "%p" 패시브: 대상 한 개에 값이 여러 개라 평균을 씁니다)는 표만 씁니다.
     """
     known = {}
-    if own and int(own.get("skill_level") or 0) == level:
+    if own and effect.get("pattern") and int(own.get("skill_level") or 0) == level:
         for at, text in ((level, own.get("skill_effect")), (level + 1, own.get("skill_effect_next"))):
             if found := re.search(effect["pattern"], text or ""):
                 known[at] = float(found[1])
@@ -110,7 +117,7 @@ def effect_scale(effect: dict, level: int, own: dict | None = None):
 
 
 def affects(effect: dict, skill: str | None) -> bool:
-    """효과가 이 연결 스킬에 걸리는가. skill 이 None 이면 코어에 안 잡힌 딜"""
+    """효과가 이 스킬(연결 스킬 또는 loose 의 통계 이름)에 걸리는가. skill 이 None 이면 그 밖의 딜"""
     return effect["targets"] == "*" or skill in effect["targets"]
 
 
@@ -133,14 +140,20 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
         level = min(MAX_LEVEL, levels.get(core["name"], 0))
         share = sum(skill["share"] for skill in core["skills"])
         ratio = core_ratio(core, level, texts)
-        if share and level < MAX_LEVEL and ratio is None:  # 딜이 없는 코어(솔 야누스 등)는 알릴 것도 없습니다
+        if level < MAX_LEVEL and core["name"] in HEXA["uncounted"]:  # 딜을 올리지만 계산하지 못하는 버프 코어
+            skipped.append({"core": core["name"], "reason": HEXA["uncounted"][core["name"]]})
+        elif share and level < MAX_LEVEL and ratio is None:  # 딜이 없는 코어(솔 야누스 등)는 알릴 것도 없습니다
             skipped.append({"core": core["name"], "reason": "스킬 문구를 읽지 못함"})
-        cores.append((core, level, share, ratio or (lambda target: 1.0), HEXA["cost"][cost_kind(core, data.get("third"))] if ratio else None))
+        cores.append((core, level, share, ratio or (lambda target: 1.0), HEXA["cost"][cost_kind(core, data.get("third"))]))
     now = {core["name"]: level for core, level, _, _, _ in cores}
     effects = [(effect, effect_scale(effect, now[effect["core"]], texts.get(effect["text"]))) for effect in data.get("effects", [])]
+    loose = data.get("loose", {})
 
     def total(changed=None, target=0):
-        """헥사 만렙을 1로 본 딜. changed 코어만 target 레벨로 바꿔 볼 수 있습니다. 코어에 안 잡힌 딜(1 − 비중 합)은 전체에 걸리는 효과만 받습니다."""
+        """헥사 만렙을 1로 본 딜. changed 코어만 target 레벨로 바꿔 볼 수 있습니다.
+
+        코어에 안 잡힌 딜 가운데 효과의 대상인 스킬(loose: 4차 파이널 어택 등)은 그 효과를, 나머지(1 − 비중 합)는 전체에 걸리는 효과만 받습니다.
+        """
         def at(name):
             return target if name == changed else now[name]
 
@@ -150,13 +163,14 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
                 if affects(effect, skill):
                     scale *= fn(at(effect["core"]))
             return scale
-        return (1 - sum(share for _, _, share, _, _ in cores)) * boost(None) + sum(
+        return (1 - sum(share for _, _, share, _, _ in cores) - sum(loose.values())) * boost(None) + sum(
+            share * boost(name) for name, share in loose.items()) + sum(
             ratio(at(core["name"])) * sum(skill["share"] * boost(skill["name"]) for skill in core["skills"]) for core, _, _, ratio, _ in cores)
 
     current = total()
     rows = []
     for core, level, share, ratio, cost in cores:
-        if level >= MAX_LEVEL or cost is None:
+        if level >= MAX_LEVEL:
             continue
         best = None
         # 다음 1레벨과, 수치·비용이 한꺼번에 뛰는 다음 10의 배수 중 조각당 효율이 높은 쪽을 권합니다
@@ -165,7 +179,10 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
             fragments = sum(cost["fragments"][level:target])
             if gain > 0 and (best is None or gain / fragments > best["gain"] / best["fragments"]):
                 best = {"core": core["name"], "type": core["type"], "level": level, "to": target, "gain": gain,
-                        "fragments": fragments, "erda": sum(cost["erda"][level:target])}
+                        "fragments": fragments, "erda": sum(cost["erda"][level:target]),
+                        # 본인 스킬 조회에 있는 첫 연결 스킬의 아이콘 (아직 열지 않은 코어는 없습니다)
+                        "icon": next((icon for skill in core["skills"] for key in (skill["name"], skill.get("text"))
+                                      if (icon := (texts.get(key) or {}).get("skill_icon"))), None)}
         if best:
             rows.append(best)
     rows.sort(key=lambda row: row["gain"] / row["fragments"], reverse=True)
