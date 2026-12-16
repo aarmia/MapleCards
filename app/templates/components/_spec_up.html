@@ -113,7 +113,8 @@
                 </div>
             </div>
 
-            <div class="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+            <!-- 휴대폰에서 헥사 카드는 재료 칸을 넓게: '솔 에르다 조각 3,877개'가 한 줄에 들어가야 합니다 -->
+            <div class="mt-3 grid md:grid-cols-4 gap-2 text-xs" :class="action.item.hexa ? 'grid-cols-[3fr_2fr]' : 'grid-cols-2'">
                 <div x-show="!action.item.hexa" class="rounded-lg bg-neutral-50 px-2.5 py-2" :class="action.price_items?.length > 1 ? 'md:col-span-2' : ''">
                     <p class="text-xs font-medium text-neutral-500">주스탯% 환산 증가</p>
                     <p class="font-bold text-neutral-700 tabular-nums" x-text="'+' + action.gain.toFixed(2) + '%'"></p>
@@ -121,10 +122,10 @@
                 <!-- 헥사 강화는 주스탯% 환산 대신 필요한 재료 수 (예산 계획에서 한 코어의 추천을 묶은 카드는 합계) -->
                 <template x-if="action.item.hexa">
                     <!-- 두 칸 격자: 이름 칸 폭을 긴 쪽에 맞춰 개수가 같은 자리에서 시작합니다 -->
-                    <dl class="rounded-lg bg-neutral-50 px-2.5 py-2 grid grid-cols-[auto_1fr] gap-x-2 text-xs font-medium text-neutral-500 tabular-nums">
+                    <dl class="rounded-lg bg-neutral-50 px-2.5 py-2 grid grid-cols-[auto_1fr] gap-x-2 text-xs font-medium text-neutral-500 tabular-nums whitespace-nowrap">
                         <dt>솔 에르다</dt>
                         <dd><b class="font-bold text-neutral-700" x-text="(action.parts || [action]).reduce((sum, part) => sum + part.erda, 0).toLocaleString()"></b>개</dd>
-                        <dt>조각</dt>
+                        <dt>솔 에르다 조각</dt>
                         <dd><b class="font-bold text-neutral-700" x-text="(action.parts || [action]).reduce((sum, part) => sum + part.material.count, 0).toLocaleString()"></b>개</dd>
                     </dl>
                 </template>
