@@ -1,4 +1,8 @@
+import importlib.util
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from app import hexa
@@ -101,6 +105,25 @@ class HexaPlanTests(unittest.TestCase):
             result = hexa.plan("시험", levels, {"character_skill": []}, combat=combat)
         self.assertEqual(plain["cores"], [])
         self.assertEqual((result["multiplier"], [point[0] for point in result["cores"][0]["points"]]), (round(0.6 + 0.4 * 280 / 382.5, 4), [10, 20, 30]))
+
+    def test_build_reads_each_record_once_and_only_post_patch_texts(self):
+        # tools/hexa/build.py load: 같은 기록이 두 폴더에 있으면 한 번만 세고, 패치로 수치가 바뀐 스킬은 바뀐 뒤의 문구만 씁니다
+        spec = importlib.util.spec_from_file_location("hexa_build", Path(__file__).resolve().parents[1] / "tools/hexa/build.py")
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+
+        def record(replay_id, date, level, damage):
+            skill = {"skill_name": "s VI", "skill_level": level, "skill_effect": f"{damage}%의 데미지로 1번 공격"}
+            return {"info": {"basic_object": {"character_class": "시험"}, "skill_object": {"character_skill": [skill]},
+                             "hexa_matrix_object": {"hexa_core_object": {"character_hexa_core_equipment": []}}},
+                    "result": {"end_type": "1", "total_damage": 1}, "replay": {"replay_id": replay_id, "register_date": date, "period_no": 5}}
+        with tempfile.TemporaryDirectory() as root:
+            for folder, name, item in (("a", "1", record("r1", "2026-10-01", 30, 100)), ("b", "1", record("r1", "2026-10-01", 30, 100)),
+                                       ("a", "2", record("r2", "2026-10-02", 29, 97)), ("a", "3", record("r3", "2026-11-05", 30, 200))):
+                Path(root, folder).mkdir(exist_ok=True)
+                Path(root, folder, f"{name}.json").write_text(json.dumps(item), encoding="utf-8")
+            records, texts, _, _ = build.load([Path(root, "a"), Path(root, "b")], ["시험"])
+        self.assertEqual((len(records["시험"]), dict(texts["시험"]["s VI"])), (3, {30: 200.0}))  # 10월의 29레벨 문구(패치 전)도 버립니다
 
 
 if __name__ == "__main__":

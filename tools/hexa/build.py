@@ -34,31 +34,61 @@ sys.stdout.reconfigure(encoding="utf-8")
 DUMMY_DEFENSE = 3.8
 _PASSIVE = re.compile(r"\[패시브 효과 : ([^\[\]]+)\]")
 _ITEM = re.compile(r"(.+?)의? (?:스킬 )?데미지 (\d+(?:\.\d+)?)%p(?: 증가)?")  # "스나이핑 VI 데미지 90%p" · "블래스트 VI의 데미지 80%p 증가"
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _DAMAGE = re.compile(r"(\d+(?:\.\d+)?)%의? (?:폭발 )?데미지")  # 타격 한 번의 데미지%
 
 
 def load(folders, classes):
     records, texts = collections.defaultdict(list), collections.defaultdict(lambda: collections.defaultdict(dict))
     raws = collections.defaultdict(lambda: collections.defaultdict(dict))  # 직업 → 스킬 → 레벨 → 문구 (효과 값을 읽는 데 씁니다)
-    boosts = {}
+    boosts, seen = {}, set()
+    rows = collections.defaultdict(list)  # 직업 → (날짜, 연결 스킬, 스킬, 레벨, 문구). 문구 표본(오늘의 문구)은 날짜 "9999"
     for folder in map(Path, folders):
         for path in sorted([*folder.glob("replays/*.json"), *folder.glob("*.json")]):
             record = json.loads(path.read_text(encoding="utf-8"))
-            info, result = record.get("info") or {}, record.get("result") or {}
+            info, result, replay = record.get("info") or {}, record.get("result") or {}, record.get("replay") or {}
             name = (info.get("basic_object") or {}).get("character_class")  # 라벨이 아니라 기록 속 직업을 믿습니다
             if str(result.get("end_type")) != "1" or not result.get("total_damage"):
                 continue
+            if replay.get("period_no", 99) < HEXA.get("since", {}).get(name, 0):  # 딜 구조가 바뀌기 전의 기록
+                continue
+            if replay.get("replay_id") in seen:  # 같은 기록이 여러 수집 폴더에 있으면 한 번만 씁니다
+                continue
+            seen.add(replay.get("replay_id") or path)
             linked = links(info["hexa_matrix_object"]["hexa_core_object"]["character_hexa_core_equipment"])
-            for skill in info["skill_object"]["character_skill"]:
-                note(texts[name], raws[name], boosts, linked, skill, skill.get("skill_level"), skill.get("skill_effect"))
+            rows[name] += [(replay.get("register_date") or "", linked, skill, skill.get("skill_level"), skill.get("skill_effect"))
+                           for skill in info["skill_object"]["character_skill"]]
             if name in classes:
                 records[name].append(record)
         for path in sorted(folder.glob("skills/*.json")):
             sample = json.loads(path.read_text(encoding="utf-8"))
             linked = links(sample["cores"])
-            for skill in sample["skills"]:
-                for level, text in ((skill.get("skill_level"), skill.get("skill_effect")), ((skill.get("skill_level") or 0) + 1, skill.get("skill_effect_next"))):
-                    note(texts[sample["class"]], raws[sample["class"]], boosts, linked, skill, level, text)
+            rows[sample["class"]] += [("9999", linked, skill, level, text) for skill in sample["skills"]
+                                      for level, text in ((skill.get("skill_level"), skill.get("skill_effect")),
+                                                          ((skill.get("skill_level") or 0) + 1, skill.get("skill_effect_next")))]
+    for name, group in rows.items():
+        # 밸런스 패치로 수치가 바뀐 스킬은 바뀐 뒤의 문구만 씁니다 (먼저 읽은 문구를 쓰면 패치 전후 레벨이 섞여 레벨별 표가 깨집니다. 예: 블래스터 리볼빙 캐논 VI).
+        # 같은 스킬·레벨에서 한 수치가 마지막으로 보인 날이 다른 수치가 처음 보인 날보다 앞서면 옛 문구입니다.
+        # 옛 문구가 마지막으로 보인 날 뒤에 새 수치가 처음 보인 날을 패치 뒤 첫날로 보고, 그날부터의 문구만 씁니다.
+        # (한 캐릭터에 같은 이름·다른 문구가 함께 있는 스킬은 날짜가 겹쳐 그대로 둡니다. 예: 카이저 윙비트 VI, 5차와 이름이 같은 "○○ 강화")
+        group.sort(key=lambda row: row[0], reverse=True)  # 최신 문구부터
+        span = collections.defaultdict(dict)  # (스킬, 레벨) → 문구 속 수치 → [처음 보인 날, 마지막으로 보인 날]
+        for date, _, skill, level, text in reversed(group):
+            if text and level:
+                span[(skill["skill_name"], level)].setdefault(tuple(_NUMBER.findall(text)), [date, date])[1] = date
+        old, fresh = collections.defaultdict(str), collections.defaultdict(list)  # 스킬 → 옛 문구가 마지막으로 보인 날 / 새 수치가 처음 보인 날들
+        for (skill_name, _), found in span.items():
+            newest = max(first for first, _ in found.values())
+            if stale := [last for _, last in found.values() if last < newest]:
+                old[skill_name] = max(old[skill_name], *stale)
+                fresh[skill_name].append(newest)
+        since = {skill_name: min(date for date in fresh[skill_name] if date > last) for skill_name, last in old.items()}
+        changed = sorted(set(since) & set().union(*(row[1] for row in group)))
+        if changed and name in classes:
+            print(f"{name}: 패치로 문구가 바뀐 연결 스킬 {len(changed)}개 (그날부터의 문구만 씀): " + ", ".join(f"{skill} {since[skill][:10]}~" for skill in changed))
+        for date, linked, skill, level, text in group:
+            if date >= since.get(skill["skill_name"], ""):
+                note(texts[name], raws[name], boosts, linked, skill, level, text)
     return records, texts, raws, boosts
 
 
