@@ -85,6 +85,23 @@ class HexaPlanTests(unittest.TestCase):
         # P 29→30 은 그 뒤: 0.2 × 2/260 ÷ (0.8275 + 0.1709) = 0.154%
         self.assertEqual((result["multiplier"], [(row["core"], row["to"], row["gain"]) for row in result["cores"]]), (0.8275, [("M", 30, 20.657), ("P", 30, 0.154)]))
 
+    def test_level_10_20_30_bonuses_use_the_character_stats(self):
+        # 오리진(첫째 스킬 코어): 10레벨 방무 20, 20레벨 보공 20, 30레벨 방무 30 + 보공 30. 한 스킬의 값은 더한 뒤 한 번에 적용합니다.
+        # 남은 방어율 10% · 데미지 + 보공 300% · 보스 방어율 300%:
+        # 9레벨 (1 − 0.3) × 400 = 280 · 10레벨 (1 − 0.24) × 400 = 304 · 20레벨 0.76 × 420 = 319.2 · 30레벨 (1 − 0.15) × 450 = 382.5
+        combat = {"remaining": 0.1, "damage": 300, "defense": 3.0}
+        scale = hexa.bonus_scale(hexa.HEXA["bonus"]["오리진"], **combat)
+        self.assertEqual([round(scale(level) * 382.5, 1) for level in (9, 10, 20, 30)], [280.0, 304.0, 319.2, 382.5])
+        # 문구 수치가 레벨과 무관한 스킬 코어 O(비중 40%): 추가 효과가 없으면 올릴 것이 없고, 있으면 10 · 20 · 30레벨만 딜이 오릅니다
+        classes = {"built": "2026-12-16", "classes": {"시험": {"records": 12, "periods": [6], "third": None, "cores": [
+            {"name": "O", "type": "스킬 코어", "skills": [{"name": "o", "share": 0.4, "p1": 100, "p30": 100}]}]}}}
+        levels = {"character_hexa_core_equipment": [{"hexa_core_name": "O", "hexa_core_level": 9}]}
+        with patch.object(hexa, "HEXA_CLASSES", classes):
+            plain = hexa.plan("시험", levels, {"character_skill": []})
+            result = hexa.plan("시험", levels, {"character_skill": []}, combat=combat)
+        self.assertEqual(plain["cores"], [])
+        self.assertEqual((result["multiplier"], [point[0] for point in result["cores"][0]["points"]]), (round(0.6 + 0.4 * 280 / 382.5, 4), [10, 20, 30]))
+
 
 if __name__ == "__main__":
     unittest.main()

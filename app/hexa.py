@@ -99,6 +99,30 @@ def core_ratio(core: dict, level: int, texts: dict):
     return lambda target: sum(w * ratio(target) for w, ratio in weights) / weight * (1 - sum(part for part, at in locked if target < at))
 
 
+def bonus_tables(data: dict) -> dict:
+    """코어 이름 → 10·20·30레벨 추가 효과 표 (hexa.toml [bonus]). 스킬 코어는 순서로 나눕니다: 첫째 = 오리진, 둘째 = 어센트"""
+    bonus = HEXA["bonus"]
+    skill_cores = [core["name"] for core in data["cores"] if core["type"] == "스킬 코어"]
+    return {**dict(zip(skill_cores, (bonus["오리진"], bonus["어센트"]))), "솔 헤카테": bonus["솔 헤카테"]}
+
+
+def bonus_scale(table: list, remaining: float, damage: float, defense: float):
+    """10·20·30레벨 추가 효과가 그 코어의 딜에 곱하는 배수(30레벨 = 1)를 레벨로 구하는 함수.
+
+    그 스킬의 방무는 먼저 더해 캐릭터의 남은 방어율에 한 번 곱하고, 보공은 캐릭터의 데미지 + 보공에 더합니다.
+    remaining = 캐릭터의 남은 방어율 비율(1 − 방무), damage = 데미지 + 보스 데미지(%), defense = 보스 방어율(배: 380% 면 3.8)
+    """
+    def strength(target):
+        ied = min(100, sum(row[1] for row in table if row[0] <= target))
+        return max(0.0, 1 - defense * remaining * (1 - ied / 100)) * (100 + damage + sum(row[2] for row in table if row[0] <= target))
+    top = strength(MAX_LEVEL)
+    return lambda target: strength(target) / top if top else 1.0
+
+
+def product(first, second):
+    return lambda target: first(target) * second(target)
+
+
 def effect_scale(effect: dict, level: int, own: dict | None = None):
     """효과 하나가 대상 스킬의 딜에 곱하는 배수(30레벨 = 1)를 레벨로 구하는 함수.
 
@@ -121,12 +145,13 @@ def affects(effect: dict, skill: str | None) -> bool:
     return effect["targets"] == "*" or skill in effect["targets"]
 
 
-def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> dict | None:
+def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None, combat: dict | None = None) -> dict | None:
     """헥사 강화 추천: '조각당 딜 증가'가 가장 큰 강화를 하나 고르고, 그만큼 올린 상태에서 다시 고르기를 되풀이한 순서.
 
     그래서 한 번 나온 코어도 그 뒤 강화의 효율이 좋으면 다시 나옵니다. 같은 코어가 잇달아 뽑히면 한 줄로 합칩니다.
     순서는 올릴 것이 없을 때까지 전부 돌려주고, 몇 줄을 보여줄지는 화면이 정합니다.
     조회에 실패했거나 헥사 코어가 없으면(6차 전직 전) None, 실측이 부족한 직업이면 {"supported": False}
+    combat = 캐릭터의 {"remaining", "damage", "defense"} (bonus_scale 의 인자). 주면 10·20·30레벨 추가 효과를 그 스탯으로 계산하고, 없으면 넣지 않습니다.
     """
     data = HEXA_CLASSES["classes"].get(char_class)
     if data is None:
@@ -138,10 +163,13 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
         return None
     texts = {skill.get("skill_name"): skill for skill in hexa_skill.get("character_skill") or []}
     cores, skipped = [], []
+    bonuses = bonus_tables(data) if combat else {}
     for core in data["cores"]:
         level = min(MAX_LEVEL, levels.get(core["name"], 0))
         share = sum(skill["share"] for skill in core["skills"])
         ratio = core_ratio(core, level, texts)
+        if ratio and core["name"] in bonuses:
+            ratio = product(ratio, bonus_scale(bonuses[core["name"]], **combat))
         if level < MAX_LEVEL and core["name"] in HEXA["uncounted"]:  # 딜을 올리지만 계산하지 못하는 버프 코어
             skipped.append({"core": core["name"], "reason": HEXA["uncounted"][core["name"]]})
         elif share and level < MAX_LEVEL and ratio is None:  # 딜이 없는 코어(솔 야누스 등)는 알릴 것도 없습니다

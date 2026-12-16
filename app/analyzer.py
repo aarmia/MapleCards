@@ -629,6 +629,9 @@ def build_report(character_name, basic_info, item_data, stat_data, unsupported=N
         },
         "overall": overall_review,
         "spec_up": spec_up,
-        "hexa": hexa_plan(char_class, (extras or {}).get("hexa_core"), (extras or {}).get("hexa_skill")),
+        # 헥사 10·20·30레벨 추가 효과(방무·보공)는 스펙업 추천과 같은 전투 중 스탯·보스 방어율로 계산합니다
+        "hexa": hexa_plan(char_class, (extras or {}).get("hexa_core"), (extras or {}).get("hexa_skill"), combat={
+            "remaining": profile["weapon"].remaining_defense, "defense": POTENTIAL.weapon.boss_defense / 100,
+            "damage": profile["weapon"].damage + profile["weapon"].boss_damage + POTENTIAL.weapon.buff.boss_damage_extra}),
         "results": all_sorted_results,
     }
