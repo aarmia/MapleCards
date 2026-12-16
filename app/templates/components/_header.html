@@ -33,6 +33,13 @@
         </div>
 
         <!-- 첫 화면: 무엇을 해 주는 도구인지 세 칸으로. 검진을 시작하면 사라집니다 -->
+        {% if beta %}
+        <div x-show="!report && !loading && !errorMessage" class="ui-card mt-8 px-4 py-3 text-left">
+            <p class="text-sm font-bold text-neutral-900">헥사 강화 순서 <span class="ui-chip ml-1 px-2 py-0.5 border-amber-300 bg-amber-50 text-amber-700">베타</span></p>
+            <p class="mt-1 text-xs font-medium text-neutral-500 leading-relaxed break-keep">닉네임을 넣으면 코어마다 다음 강화의 솔 에르다 조각당 최종뎀 증가를 추정해 높은 순으로 보여 줍니다. 시험 중인 기능이라 값이 바뀔 수 있습니다.</p>
+            <p class="mt-1 text-xs font-medium text-neutral-500 leading-relaxed break-keep">지원 직업: <span class="font-bold text-neutral-700">{{ hexa_classes }}</span> · <a href="/" class="text-blue-600 hover:text-blue-700 underline underline-offset-2">장비 진단서로 가기</a></p>
+        </div>
+        {% else %}
         <ul x-show="!report && !loading && !errorMessage" class="mt-8 grid gap-2 sm:grid-cols-3 text-left">
             {% for title, text in [("장비 진단", "부위마다 만점 대비 달성률과 랭크를 보여 줍니다."), ("스펙업 추천", "100억 메소당 최종뎀이 많이 오르는 강화부터 알려 줍니다."), ("예산 계획", "보유 메소 안에서 할 수 있는 강화만 골라 줍니다.")] %}
             <li class="ui-card px-4 py-3">
@@ -41,6 +48,7 @@
             </li>
             {% endfor %}
         </ul>
+        {% endif %}
         <div x-cloak x-show="loading" class="ui-card mt-4 p-5 animate-fade-in">
             <div x-show="loadingStage === 'waiting'" class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
                 <p class="text-xs font-bold">서버가 혼잡하여 진단 순서를 기다리고 있습니다.</p>

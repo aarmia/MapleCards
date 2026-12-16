@@ -19,6 +19,7 @@ from starlette.requests import ClientDisconnect
 
 from app.analyzer import build_report, unsupported_registry
 from app.errors import AppError
+from app.hexa import HEXA_CLASSES
 from app.logging_setup import configure_logging
 from app.market_prices import current_json as pricing_json
 from app.rate_limit import RateLimitedError, SlidingWindowRateLimiter, client_ip, hash_ip
@@ -153,16 +154,26 @@ async def favicon():
     return Response(status_code=204)
 
 
-@app.get("/", response_class=HTMLResponse)
-async def read_root(request: Request):
+async def _page(request: Request, name: str, **extra):
     return templates.TemplateResponse(
         request=request,
-        name="index.html",
+        name=name,
         # 시세: 스타포스·시드링·소울 비용은 화면이 계산합니다. 원격 prices.json 이 있으면 배포 없이 바뀝니다.
         context={"app_js_version": APP_JS_VERSION, "grades_json": GRADES_JSON, "pricing_json": await pricing_json(settings.prices_url),
-                 "site_url": SITE_URL},
+                 "site_url": SITE_URL, **extra},
         headers={"Cache-Control": "no-cache"},
     )
+
+
+@app.get("/", response_class=HTMLResponse)
+async def read_root(request: Request):
+    return await _page(request, "index.html")
+
+
+# 헥사 강화 순서 시험 화면. 검색에 걸리지 않게 noindex 를 달고 sitemap 에도 넣지 않습니다.
+@app.get("/beta", response_class=HTMLResponse)
+async def beta_page(request: Request):
+    return await _page(request, "beta.html", hexa_classes=" · ".join(HEXA_CLASSES["classes"]))
 
 
 @app.get("/robots.txt", response_class=PlainTextResponse)

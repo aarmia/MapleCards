@@ -122,6 +122,17 @@ class MainEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('window.MECULATOR_PRICING = {"starforce"', response.text)  # 시세 비용은 화면이 계산
         self.assertIn(f'property="og:image" content="{SITE_URL}/static/images/og.png"', response.text)  # 공유 미리보기
 
+    async def test_beta_page_is_hidden_from_search_and_lists_supported_classes(self):
+        async with client() as c:
+            beta, sitemap, root = await c.get("/beta"), await c.get("/sitemap.xml"), await c.get("/")
+
+        self.assertEqual(beta.status_code, 200)
+        self.assertIn('<meta name="robots" content="noindex">', beta.text)
+        self.assertIn("지원 직업", beta.text)
+        self.assertIn("나이트워커", beta.text)
+        self.assertNotIn("beta", sitemap.text)
+        self.assertNotIn("noindex", root.text)  # 본 화면은 그대로 검색에 걸립니다
+
     async def test_static_files_carry_a_cache_lifetime(self):
         async with client() as c:
             versioned = await c.get("/static/js/app.js?v=abc")

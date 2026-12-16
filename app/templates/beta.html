@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{# 헥사 강화 순서 시험 화면 (/beta). 본 화면과 같은 검색·진단 응답(report.hexa, app/hexa.py)을 쓰고 헥사 결과만 펼쳐 보여 줍니다 #}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+    {% set beta = true %}
+    {% include "components/_header.html" %}
+
+    <div x-cloak x-show="report && !report.error" class="p-2 animate-fade-in space-y-4">
+        <div class="ui-card p-4 md:p-5 flex items-center gap-4">
+            <div class="min-w-0 flex-1">
+                <p class="text-xs font-medium text-neutral-500">헥사 강화 순서 <span class="ui-chip ml-1 px-2 py-0.5 border-amber-300 bg-amber-50 text-amber-700">베타</span></p>
+                <h1 class="mt-1 text-xl font-bold text-neutral-900 leading-tight truncate" x-text="report?.character || ''"></h1>
+                <p class="text-sm font-bold text-neutral-500 truncate" x-text="report ? report.class + ' · Lv. ' + report.level : ''"></p>
+            </div>
+            <div x-show="report?.hexa?.supported" class="shrink-0 text-right">
+                <p class="text-xs font-medium text-neutral-500">헥사 만렙 대비 현재 딜</p>
+                <p class="text-3xl font-bold text-blue-600 tabular-nums" x-text="((report?.hexa?.multiplier || 0) * 100).toFixed(1) + '%'"></p>
+            </div>
+        </div>
+
+        <p x-show="!report?.hexa" class="ui-card p-4 text-sm text-neutral-600 leading-relaxed break-keep">
+            헥사 코어 정보가 없습니다. 6차 전직 전이거나 넥슨 조회가 실패한 경우입니다. 잠시 뒤 다시 검진해 주세요.</p>
+        <p x-show="report?.hexa && !report.hexa.supported" class="ui-card p-4 text-sm text-neutral-600 leading-relaxed break-keep">
+            이 직업은 연무장 실측 기록이 아직 충분하지 않아 헥사 강화 순서를 보여 드리지 않습니다. 지원 직업: <span class="font-bold text-neutral-800">{{ hexa_classes }}</span></p>
+
+        <div class="ui-card p-4 md:p-5 text-sm" x-show="report?.hexa?.supported">
+            <h2 class="font-bold text-neutral-800">다음에 올릴 코어</h2>
+            <p class="mt-3 text-xs font-medium text-amber-800 bg-amber-50 rounded-lg p-3 leading-relaxed break-keep"
+               x-text="'헥사 만렙 랭커의 연무장 기록 ' + report?.hexa?.records + '개에서 잰 스킬별 딜 비중과, 스킬 설명의 레벨별 수치로 추정한 값입니다. 조각 100개당 최종뎀이 많이 오르는 순서입니다. (데이터 ' + report?.hexa?.built + ')'"></p>
+            <p x-show="!report?.hexa?.cores?.length" class="mt-3 text-sm text-neutral-600">올릴 수 있는 코어가 없습니다.</p>
+            <ol class="mt-3 divide-y divide-neutral-200">
+                <template x-for="(row, index) in (report?.hexa?.cores || [])" :key="row.core">
+                    <li class="py-2.5 flex items-start gap-3">
+                        <span class="w-5 shrink-0 text-sm font-bold text-neutral-500 tabular-nums" x-text="index + 1"></span>
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold text-neutral-800 leading-snug break-keep" x-text="row.core"></p>
+                            <p class="mt-0.5 text-xs font-medium text-neutral-500"
+                               x-text="row.type + ' · Lv ' + row.level + ' → ' + row.to + ' · 조각 ' + row.fragments.toLocaleString() + '개 · 솔 에르다 ' + row.erda + '개'"></p>
+                        </div>
+                        <div class="shrink-0 text-right">
+                            <p class="font-bold text-neutral-800 tabular-nums" x-text="'최종뎀 +' + row.gain.toFixed(2) + '%'"></p>
+                            <p class="mt-0.5 text-xs font-medium text-neutral-500 tabular-nums" x-text="'조각 100개당 +' + row.per_100.toFixed(2) + '%'"></p>
+                        </div>
+                    </li>
+                </template>
+            </ol>
+            <p x-show="report?.hexa?.skipped?.length" class="mt-2 text-xs font-medium text-neutral-500 break-keep"
+               x-text="'계산에서 뺀 코어: ' + (report?.hexa?.skipped || []).map(item => item.core + '(' + item.reason + ')').join(', ')"></p>
+        </div>
+
+        <!-- 계산에 쓴 값: 읽어 온 코어 레벨과 딜 비중이 맞는지 확인하는 표 -->
+        <div class="ui-card p-4 md:p-5 text-sm" x-show="report?.hexa?.supported">
+            <h2 class="font-bold text-neutral-800">코어별 현재 상태</h2>
+            <p class="mt-1 text-xs font-medium text-neutral-500 leading-relaxed break-keep">딜 비중은 헥사 만렙 랭커 기준이고, 현재 수치는 그 코어가 30레벨일 때의 딜을 100%로 본 값입니다.</p>
+            <table class="mt-3 w-full text-left">
+                <thead class="text-xs font-medium text-neutral-500 border-b border-neutral-200">
+                    <tr><th scope="col" class="py-2 font-medium">코어</th><th scope="col" class="py-2 pl-2 font-medium text-right">레벨</th>
+                        <th scope="col" class="py-2 pl-2 font-medium text-right">딜 비중</th><th scope="col" class="py-2 pl-2 font-medium text-right">현재 수치</th></tr>
+                </thead>
+                <tbody class="divide-y divide-neutral-100">
+                    <template x-for="row in (report?.hexa?.table || [])" :key="row.core">
+                        <tr>
+                            <td class="py-2"><p class="font-bold text-neutral-800 leading-snug break-keep" x-text="row.core"></p>
+                                <p class="text-xs font-medium text-neutral-500" x-text="row.type"></p></td>
+                            <td class="py-2 pl-2 text-right font-bold tabular-nums whitespace-nowrap" :class="row.level >= 30 ? 'text-neutral-400' : 'text-neutral-800'" x-text="row.level ? 'Lv ' + row.level : '미장착'"></td>
+                            <td class="py-2 pl-2 text-right font-bold text-neutral-800 tabular-nums whitespace-nowrap" x-text="row.share.toFixed(2) + '%'"></td>
+                            <td class="py-2 pl-2 text-right font-bold tabular-nums whitespace-nowrap" :class="row.level >= 30 || !row.share ? 'text-neutral-400' : 'text-blue-600'" x-text="row.share ? row.now.toFixed(1) + '%' : '–'"></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+
+        <ul x-show="report?.hexa?.supported" class="ui-card p-4 md:p-5 list-disc pl-9 md:pl-10 space-y-1.5 text-xs text-neutral-600 leading-relaxed break-keep">
+            <li>스킬을 쓰는 순서와 횟수는 랭커와 같다고 봅니다. 내 조작과 쿨타임 감소에 따라 실제 비중은 다를 수 있습니다.</li>
+            <li>스킬 설명에 없는 효과(스킬 코어의 10·20·30레벨 추가 효과, 버프형 최종 데미지)와 헥사 스탯은 계산하지 않습니다.</li>
+            <li>다음 1레벨과 다음 10·20·30레벨 가운데 조각당 효율이 높은 쪽을 보여 줍니다. 강화 비용은 비공식 자료 기준입니다.</li>
+        </ul>
+    </div>
+
+    {% include "components/_modals.html" %}
+
+    {% include "components/_footer.html" %}
+
+{% endblock %}

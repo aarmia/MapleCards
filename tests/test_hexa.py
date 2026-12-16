@@ -22,6 +22,8 @@ class HexaPlanTests(unittest.TestCase):
         self.assertEqual((first["core"], first["to"], first["fragments"], first["erda"], first["gain"]), ("M", 11, 40, 2, 1.852))
         # E 9→10: 최종 데미지 19% → 25%
         self.assertEqual((second["core"], second["to"], second["fragments"], second["erda"], second["gain"]), ("E", 10, 150, 8, 1.083))
+        # 시험 화면의 코어별 표: 딜 비중 50%, 30레벨 대비 190/390
+        self.assertEqual(result["table"][0], {"core": "M", "type": "마스터리 코어", "level": 10, "share": 50.0, "now": 48.7})
 
     def test_own_skill_text_replaces_the_estimate(self):
         skill = {"skill_name": "m VI", "skill_level": 10, "skill_effect": "200%의 데미지로 1번 공격", "skill_effect_next": "215%의 데미지로 1번 공격"}
