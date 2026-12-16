@@ -209,32 +209,49 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None, comba
                                  if (icon := (texts.get(key) or {}).get("skill_icon"))), None) for core, _, _, _, _ in cores}
     multiplier = current = sum(map(value, pieces))
     rows, spent, spent_erda = [], 0, 0
+    info = {core["name"]: (core["type"], cost) for core, _, _, _, cost in cores}
+    shared = {name: {id(part) for part in touched[name]} for name in now}
+    linked = {name: [other for other in now if shared[name] & shared[other]] for name in now}  # 이 코어를 올리면 값이 달라지는 코어
+    candidates = {}
+
+    def candidate(name):
+        """이 코어를 조각당 효율이 가장 높은 목표 레벨까지 올리는 길: [(레벨, 늘어나는 딜, 조각), …]. 올릴 게 없으면 None.
+        다음 1레벨만 보면 9·19·29레벨의 코어가 비싼 한 칸에 막혀, 그 너머의 싼 레벨이 더 못한 강화 뒤로 밀립니다."""
+        level, parts, fragments, steps, best = now[name], touched[name], 0, [], None
+        before = sum(map(value, parts))
+        for target in range(level + 1, MAX_LEVEL + 1):
+            fragments += info[name][1]["fragments"][target - 1]
+            steps.append((target, sum(value(part, name, target) for part in parts) - before, fragments))
+            if steps[-1][1] > 1e-12 and (best is None or steps[-1][1] / fragments > steps[best][1] / steps[best][2]):
+                best = len(steps) - 1
+        return None if best is None else steps[:best + 1]
     while True:
-        best = None
-        for core, _, _, _, cost in cores:
-            level, parts = now[core["name"]], touched[core["name"]]
-            before = sum(map(value, parts))
-            # 다음 1레벨과, 수치·비용이 한꺼번에 뛰는 다음 10의 배수 중 조각당 효율이 높은 쪽을 권합니다
-            for target in sorted({level + 1, min(MAX_LEVEL, (level // 10 + 1) * 10)} if level < MAX_LEVEL else ()):
-                gain = (sum(value(part, core["name"], target) for part in parts) - before) / current
-                fragments = sum(cost["fragments"][level:target])
-                if gain > 1e-12 and (best is None or gain / fragments > best["gain"] / best["fragments"]):
-                    best = {"core": core["name"], "type": core["type"], "level": level, "to": target, "gain": gain,
-                            "fragments": fragments, "erda": sum(cost["erda"][level:target]), "icon": icons[core["name"]]}
-        if best is None:
+        for name in now:
+            if name not in candidates:  # 방금 올린 코어와 딜이 엮인 코어만 다시 구합니다
+                candidates[name] = candidate(name)
+        name = max((name for name in now if candidates[name]), key=lambda name: candidates[name][-1][1] / candidates[name][-1][2], default=None)
+        if name is None:
             break
-        now[best["core"]] = best["to"]  # 그만큼 올린 상태에서 다음 강화를 고릅니다
+        steps, level, (kind, cost) = candidates[name], now[name], info[name]
+        target, gained, fragments = steps[-1]
+        best = {"core": name, "type": kind, "level": level, "to": target, "gain": gained / current,
+                "fragments": fragments, "erda": sum(cost["erda"][level:target]), "icon": icons[name]}
+        # 레벨마다 [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀 증가(%)]. levels = 한 레벨씩: 조각 투자 계획이 조각이 모자라면 중간 레벨에서 멈춥니다.
+        # points = 고른 강화 한 번씩(마지막 레벨): 스펙업 추천(app.js hexaActions)이 장비 강화와 효율을 견주는 단위입니다
+        levels = [[to, spent + used, spent_erda + sum(cost["erda"][level:to]), round(((current + delta) / multiplier - 1) * 100, 4)] for to, delta, used in steps]
+        now[name] = target  # 그만큼 올린 상태에서 다음 강화를 고릅니다
         current = sum(map(value, pieces))
         spent, spent_erda = spent + best["fragments"], spent_erda + best["erda"]
-        # 강화 한 번마다 [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀 증가(%)]: 조각 투자 계획과 스펙업 추천(app.js hexaActions)이 씁니다
-        point = [best["to"], spent, spent_erda, round((current / multiplier - 1) * 100, 4)]
-        if rows and rows[-1]["core"] == best["core"]:  # 같은 코어가 잇달아 뽑히면 한 줄로
+        for other in linked[name]:
+            candidates.pop(other, None)
+        if rows and rows[-1]["core"] == name:  # 같은 코어가 잇달아 뽑히면 한 줄로
             last = rows[-1]
-            last.update(to=best["to"], gain=(1 + last["gain"]) * (1 + best["gain"]) - 1,
+            last.update(to=target, gain=(1 + last["gain"]) * (1 + best["gain"]) - 1,
                         fragments=last["fragments"] + best["fragments"], erda=last["erda"] + best["erda"])
-            last["points"].append(point)
+            last["points"].append(levels[-1])
+            last["levels"] += levels
         else:
-            rows.append({**best, "points": [point]})
+            rows.append({**best, "points": [levels[-1]], "levels": levels})
     for row in rows:
         row["fragments_total"] = row["points"][-1][1]  # 이 줄까지 드는 조각 (전체 순서 화면용)
         row["per_100"] = round(row["gain"] / row["fragments"] * 10000, 3)  # 조각 100개당 딜 증가(%)

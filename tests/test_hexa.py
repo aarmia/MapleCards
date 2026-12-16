@@ -106,7 +106,20 @@ class HexaPlanTests(unittest.TestCase):
             plain = hexa.plan("시험", levels, {"character_skill": []})
             result = hexa.plan("시험", levels, {"character_skill": []}, combat=combat)
         self.assertEqual(plain["cores"], [])
-        self.assertEqual((result["multiplier"], [point[0] for point in result["cores"][0]["points"]]), (round(0.6 + 0.4 * 280 / 382.5, 4), [10, 20, 30]))
+        # 10레벨 다음은 20레벨에서 멈추지 않고 30레벨까지가 조각당 효율이 더 높아 한 번에 권합니다
+        self.assertEqual((result["multiplier"], [point[0] for point in result["cores"][0]["points"]]), (round(0.6 + 0.4 * 280 / 382.5, 4), [10, 30]))
+
+    def test_core_just_below_a_costly_level_is_not_postponed(self):
+        # A(비중 30%)는 19레벨, B(20%)는 20레벨. A 의 다음 한 칸(19→20, 조각 175개)은 B 20→21(85개)보다 효율이 낮지만
+        # 25레벨까지 묶으면(650개) 더 높아 A 를 먼저 권합니다. 이어지는 26~29레벨도 B 보다 나아 한 줄이 됩니다
+        classes = {"built": "2026-12-16", "classes": {"시험": {"records": 12, "periods": [6], "third": None, "cores": [
+            {"name": "A", "type": "마스터리 코어", "skills": [{"name": "a VI", "share": 0.3, "p1": 100, "p30": 390}]},
+            {"name": "B", "type": "마스터리 코어", "skills": [{"name": "b VI", "share": 0.2, "p1": 100, "p30": 390}]}]}}}
+        levels = {"character_hexa_core_equipment": [{"hexa_core_name": "A", "hexa_core_level": 19}, {"hexa_core_name": "B", "hexa_core_level": 20}]}
+        with patch.object(hexa, "HEXA_CLASSES", classes):
+            first = hexa.plan("시험", levels, {"character_skill": []})["cores"][0]
+        self.assertEqual((first["core"], first["level"], first["to"], first["points"][0][:2]), ("A", 19, 29, [25, 650]))
+        self.assertEqual([step[:2] for step in first["levels"][:2]], [[20, 175], [21, 260]])  # 조각 투자 계획은 한 레벨씩 멈출 수 있습니다
 
     def test_stat_buff_core_is_valued_with_the_character_stats(self):
         # 스탯 버프 코어 B(자기 딜 없음): 보스 데미지 0 → 60%(레벨당 2), 딜의 절반이 버프 구간에 나옵니다. convert = 보스 데미지 N% → 최종 데미지 N ÷ 4 %
