@@ -747,7 +747,6 @@ document.addEventListener('alpine:init', () => {
         specActionNote(action) {
             if (action.axis === '매물 교체') return '';
             if (action.item.symbol) return '주스탯 +' + action.stat_gain + ' (% 미적용)';
-            if (action.item.hexa) return '솔 에르다 조각 ' + action.material.count.toLocaleString() + '개 · 솔 에르다 ' + action.erda + '개 (솔 에르다는 비용에 넣지 않습니다)';
             if (action.axis === '상위 교체') return action.set_change || '';
             return action.detail || '';
         },

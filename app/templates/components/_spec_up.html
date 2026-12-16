@@ -87,7 +87,7 @@
                     <div>
                     <p class="mt-1 text-sm font-bold text-neutral-700 break-keep">
                         <span class="inline-block mr-1 text-xs px-2 py-0.5 rounded-full font-semibold text-white align-middle"
-                              :class="part.listing_fixed !== undefined ? 'bg-green-700' : 'bg-blue-600'" x-text="part.axis"></span>
+                              :class="part.item?.hexa ? 'bg-purple-600' : part.listing_fixed !== undefined ? 'bg-green-700' : 'bg-blue-600'" x-text="part.axis"></span>
                         <span x-text="specActionLabel(part)"></span>
                         <span x-show="action.parts" class="ml-1 text-xs font-medium text-neutral-500 tabular-nums whitespace-nowrap"
                               x-text="'최종뎀 +' + part.final_damage.toFixed(2) + '% · ' + formatMeso(part.cost)"></span>
@@ -114,10 +114,17 @@
             </div>
 
             <div class="mt-3 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
-                <div class="rounded-lg bg-neutral-50 px-2.5 py-2" :class="action.price_items?.length > 1 ? 'md:col-span-2' : ''">
+                <div x-show="!action.item.hexa" class="rounded-lg bg-neutral-50 px-2.5 py-2" :class="action.price_items?.length > 1 ? 'md:col-span-2' : ''">
                     <p class="text-xs font-medium text-neutral-500">주스탯% 환산 증가</p>
                     <p class="font-bold text-neutral-700 tabular-nums" x-text="'+' + action.gain.toFixed(2) + '%'"></p>
                 </div>
+                <!-- 헥사 강화는 주스탯% 환산 대신 필요한 재료 수 (예산 계획에서 한 코어의 추천을 묶은 카드는 합계) -->
+                <template x-if="action.item.hexa">
+                    <div class="rounded-lg bg-neutral-50 px-2.5 py-2 text-xs font-medium text-neutral-500 tabular-nums">
+                        <p>솔 에르다 <b class="font-bold text-neutral-700" x-text="(action.parts || [action]).reduce((sum, part) => sum + part.erda, 0).toLocaleString()"></b>개</p>
+                        <p>조각 <b class="font-bold text-neutral-700" x-text="(action.parts || [action]).reduce((sum, part) => sum + part.material.count, 0).toLocaleString()"></b>개</p>
+                    </div>
+                </template>
                 <div class="rounded-lg bg-neutral-50 px-2.5 py-2" :class="action.price_items?.length > 1 ? 'md:col-span-2' : ''">
                     <p class="text-xs font-medium text-neutral-500">기대 비용</p>
                     <p class="font-bold text-neutral-700 tabular-nums" x-text="formatMeso(action.cost)"></p>
