@@ -120,10 +120,13 @@
                 </div>
                 <!-- 헥사 강화는 주스탯% 환산 대신 필요한 재료 수 (예산 계획에서 한 코어의 추천을 묶은 카드는 합계) -->
                 <template x-if="action.item.hexa">
-                    <div class="rounded-lg bg-neutral-50 px-2.5 py-2 text-xs font-medium text-neutral-500 tabular-nums">
-                        <p>솔 에르다 <b class="font-bold text-neutral-700" x-text="(action.parts || [action]).reduce((sum, part) => sum + part.erda, 0).toLocaleString()"></b>개</p>
-                        <p>조각 <b class="font-bold text-neutral-700" x-text="(action.parts || [action]).reduce((sum, part) => sum + part.material.count, 0).toLocaleString()"></b>개</p>
-                    </div>
+                    <!-- 두 칸 격자: 이름 칸 폭을 긴 쪽에 맞춰 개수가 같은 자리에서 시작합니다 -->
+                    <dl class="rounded-lg bg-neutral-50 px-2.5 py-2 grid grid-cols-[auto_1fr] gap-x-2 text-xs font-medium text-neutral-500 tabular-nums">
+                        <dt>솔 에르다</dt>
+                        <dd><b class="font-bold text-neutral-700" x-text="(action.parts || [action]).reduce((sum, part) => sum + part.erda, 0).toLocaleString()"></b>개</dd>
+                        <dt>조각</dt>
+                        <dd><b class="font-bold text-neutral-700" x-text="(action.parts || [action]).reduce((sum, part) => sum + part.material.count, 0).toLocaleString()"></b>개</dd>
+                    </dl>
                 </template>
                 <div class="rounded-lg bg-neutral-50 px-2.5 py-2" :class="action.price_items?.length > 1 ? 'md:col-span-2' : ''">
                     <p class="text-xs font-medium text-neutral-500">기대 비용</p>
