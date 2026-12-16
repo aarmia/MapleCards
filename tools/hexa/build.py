@@ -11,6 +11,8 @@
     p0 = 마스터리 코어를 안 찍었을 때 쓰는 4차 스킬의 같은 값
     text = 문구를 읽을 스킬 이름 (연결 스킬 이름과 다를 때만)
 - third: 세 번째 스킬 코어 이름 (비용표가 다릅니다)
+- effects: 다른 스킬의 딜을 바꾸는 효과. hexa.toml 의 [[effect.직업]] 설정에 문구에서 읽은 레벨별 값(values, 0~30레벨)을 붙입니다.
+    문구를 못 모은 레벨은 양옆 값 사이를 직선으로 채웁니다
 검증: 기록마다 '헥사를 만렙으로 되돌린 DPS ÷ 전투력'이 만렙 기록의 값과 같아지는지 봅니다 (허수아비 방어율 380% 가정).
 """
 import collections
@@ -23,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from app.hexa import HEXA, MAX_LEVEL, core_ratio, power  # noqa: E402
+from app.hexa import HEXA, MAX_LEVEL, affects, core_ratio, effect_scale, power  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 DUMMY_DEFENSE = 3.8
@@ -31,6 +33,7 @@ DUMMY_DEFENSE = 3.8
 
 def load(folders, classes):
     records, texts = collections.defaultdict(list), collections.defaultdict(lambda: collections.defaultdict(dict))
+    raws = collections.defaultdict(lambda: collections.defaultdict(dict))  # 직업 → 스킬 → 레벨 → 문구 (효과 값을 읽는 데 씁니다)
     boosts = {}
     for folder in map(Path, folders):
         for path in sorted([*folder.glob("replays/*.json"), *folder.glob("*.json")]):
@@ -41,26 +44,27 @@ def load(folders, classes):
                 continue
             linked = links(info["hexa_matrix_object"]["hexa_core_object"]["character_hexa_core_equipment"])
             for skill in info["skill_object"]["character_skill"]:
-                note(texts[name], boosts, linked, skill, skill.get("skill_level"), skill.get("skill_effect"))
+                note(texts[name], raws[name], boosts, linked, skill, skill.get("skill_level"), skill.get("skill_effect"))
             if name in classes:
                 records[name].append(record)
         for path in sorted(folder.glob("skills/*.json")):
             sample = json.loads(path.read_text(encoding="utf-8"))
             linked = links(sample["cores"])
             for skill in sample["skills"]:
-                note(texts[sample["class"]], boosts, linked, skill, skill.get("skill_level"), skill.get("skill_effect"))
-                note(texts[sample["class"]], boosts, linked, skill, (skill.get("skill_level") or 0) + 1, skill.get("skill_effect_next"))
-    return records, texts, boosts
+                for level, text in ((skill.get("skill_level"), skill.get("skill_effect")), ((skill.get("skill_level") or 0) + 1, skill.get("skill_effect_next"))):
+                    note(texts[sample["class"]], raws[sample["class"]], boosts, linked, skill, level, text)
+    return records, texts, raws, boosts
 
 
 def links(cores):
     return {link["hexa_skill_id"] for core in cores or [] for link in core["linked_skill"]}
 
 
-def note(bank, boosts, linked, skill, level, text):
+def note(bank, raw, boosts, linked, skill, level, text):
     if not text or not level:
         return
     name = skill["skill_name"]
+    raw[name].setdefault(level, text)
     boost = re.fullmatch(r".+의 최종 데미지 (\d+)% 증가", text.strip()) if name in linked and name.endswith(" 강화") else None
     if boost:  # 5차 강화 코어의 같은 이름 스킬(최대 60레벨)과 섞이지 않게 헥사 연결 스킬만 봅니다
         boosts.setdefault(level, set()).add(int(boost[1]))
@@ -90,7 +94,31 @@ def matcher(cores, alias):
     return find
 
 
-def build(name, records, bank, alias):
+def effects_of(name, raw, cores):
+    """hexa.toml 의 효과 설정에 문구에서 읽은 레벨별 값을 붙입니다. 30레벨 값을 못 읽은 효과는 뺍니다."""
+    names = {skill["name"] for core in cores for skill in core["skills"]}
+    built = []
+    for config in HEXA.get("effect", {}).get(name, []):
+        known = {0: float(config["zero"])}
+        for level, text in (raw.get(config["text"]) or {}).items():
+            if level <= MAX_LEVEL and (found := re.search(config["pattern"], text)):
+                known[level] = float(found[1])
+        missing = [] if config["targets"] == "*" else sorted(set(config["targets"]) - names)
+        if MAX_LEVEL not in known or missing or config["core"] not in {core["name"] for core in cores}:
+            print(f"   효과 뺌: {config['core']} ({config['pattern']}) · 30레벨 값 {'있음' if MAX_LEVEL in known else '없음'} · 없는 대상 {missing}")
+            continue
+        marks = sorted(known)
+        values = []
+        for level in range(MAX_LEVEL + 1):
+            low, high = max(mark for mark in marks if mark <= level), min(mark for mark in marks if mark >= level)
+            values.append(round(known[low] + (known[high] - known[low]) * (level - low) / ((high - low) or 1), 2))
+        built.append({key: config[key] for key in ("core", "text", "pattern", "base", "uptime", "targets")} | {"values": values})
+        print(f"   효과: {config['core']} → {config['targets'] if config['targets'] == '*' else len(config['targets'])} · 값 {values[0]:g}(0레벨) → {values[-1]:g}(30레벨)"
+              f" · 문구로 읽은 레벨 {len(known) - 1}개 (없는 레벨 {[level for level in range(1, MAX_LEVEL + 1) if level not in known]})")
+    return built
+
+
+def build(name, records, bank, raw, alias):
     full = max((view(record)[1] for record in records), key=len)  # 코어를 전부 연 기록의 구성을 기준으로 삼습니다
     limit = len(full) * MAX_LEVEL - HEXA["rule"]["max_gap"]
     top = [record for record in records if sum(core["hexa_core_level"] for core in view(record)[1]) >= limit]
@@ -134,6 +162,7 @@ def build(name, records, bank, alias):
     unread = [skill["name"] for core in cores if core["type"] != "강화 코어" for skill in core["skills"] if "p30" not in skill and skill["share"] > 0]
     print(f"   문구를 못 읽은 연결 스킬(딜 있음): {unread}")
     print(f"   직선에서 2% 넘게 벗어난 스킬: {crooked or '없음'}")
+    data["effects"] = effects_of(name, raw, cores)
     check(records, limit, find, data)
     return data
 
@@ -148,10 +177,16 @@ def check(records, limit, find, data):
         for core in cores:
             fn = core_ratio(by_name[core["hexa_core_name"]], core["hexa_core_level"], skills) if core["hexa_core_name"] in by_name else None
             ratios[core["hexa_core_name"]] = fn(core["hexa_core_level"]) if fn else 1.0
+        levels = {core["hexa_core_name"]: core["hexa_core_level"] for core in cores}
+        scales = [(effect, effect_scale(effect, levels.get(effect["core"], 0), skills.get(effect["text"]))(levels.get(effect["core"], 0))) for effect in data["effects"]]
         restored = 0.0
         for stat in record["result"]["skill_statistic"]:
             target = find(stat["skill_name"])
-            restored += stat["damage"] / (ratios.get(owner.get(target)) or 1.0)
+            factor = ratios.get(owner.get(target)) or 1.0
+            for effect, scale in scales:
+                if affects(effect, target):
+                    factor *= scale
+            restored += stat["damage"] / factor
         try:
             constant = record["result"]["total_dps"] / float(stats["전투력"]) / max(0.01, 1 - DUMMY_DEFENSE * (1 - float(stats["방어율 무시"]) / 100))
         except (KeyError, ValueError):
@@ -174,12 +209,12 @@ def check(records, limit, find, data):
 def main():
     folders = [arg for arg in sys.argv[1:] if not arg.startswith("--") and arg != sys.argv[sys.argv.index("--classes") + 1]]
     classes = sys.argv[sys.argv.index("--classes") + 1].split(",")
-    records, texts, boosts = load(folders, classes)
+    records, texts, raws, boosts = load(folders, classes)
     wrong = {level: values for level, values in sorted(boosts.items()) if values != {HEXA["boost"][level]}}
     print(f"강화 코어 문구 {len(boosts)}개 레벨 확인 (빠진 레벨 {[level for level in range(1, MAX_LEVEL + 1) if level not in boosts]}) · hexa.toml boost 와 다른 레벨: {wrong or '없음'}")
     built = {}
     for name in classes:
-        data = build(name, records[name], texts[name], HEXA.get("alias", {}).get(name, {})) if records[name] else None
+        data = build(name, records[name], texts[name], raws[name], HEXA.get("alias", {}).get(name, {})) if records[name] else None
         if data and data["records"] >= HEXA["rule"]["min_records"]:
             built[name] = data
         else:

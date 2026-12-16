@@ -3,6 +3,7 @@
 연무장 실측(헥사 만렙 랭커의 스킬별 딜 비중, app/data/hexa_classes.json)에 스킬 문구의 레벨별 수치를 곱해
 '어느 코어를 올리면 조각 1개당 딜이 가장 많이 오르는지'를 고릅니다.
 스킬 순서 시뮬레이터가 아닙니다: 비중은 실측 중앙값이고, 레벨이 바뀌면 그 스킬의 배수만 달라진다고 봅니다.
+다른 스킬의 딜을 올리는 코어(복제 딜·최종 데미지 패시브·시한 버프)는 대상 스킬에 곱하는 배수로 계산합니다 (effect_scale).
 """
 import json
 import re
@@ -12,7 +13,7 @@ from app.scoring_config import DATA_DIR, ConfigError, load_toml
 MAX_LEVEL = 30
 # "330%의 데미지로 2번" · (4차 문구) "150%의 데미지로 최대 4명의 적을 2번"
 _HIT = re.compile(r"(\d+(?:\.\d+)?)%의? 데미지로 (?:최대 \d+명의 적을 )?(\d+)번")
-_COSTED_COMMON = ("솔 야누스", "솔 헤카테")  # 그 밖의 공용 코어(직업군 공용)는 비용표를 확인하지 못했습니다
+_ALL_CLASS_COMMON = ("솔 야누스", "솔 헤카테")  # 그 밖의 공용 코어는 직업군 공용 코어(시그너스 팔랑크스 VI 등)이고 비용표가 다릅니다
 
 
 def power(text) -> float:
@@ -34,12 +35,12 @@ def _load():
 HEXA, HEXA_CLASSES = _load()
 
 
-def cost_kind(core: dict, third: str | None) -> str | None:
-    """코어가 쓰는 비용표 이름. 비용을 모르는 코어는 None"""
+def cost_kind(core: dict, third: str | None) -> str:
+    """코어가 쓰는 비용표 이름"""
     if core["type"] == "스킬 코어":
         return "third" if core["name"] == third else "스킬 코어"
     if core["type"] == "공용 코어":
-        return "공용 코어" if core["name"] in _COSTED_COMMON else None
+        return "공용 코어" if core["name"] in _ALL_CLASS_COMMON else "직업군 공용 코어"
     return core["type"]
 
 
@@ -92,6 +93,27 @@ def core_ratio(core: dict, level: int, texts: dict):
     return lambda target: sum(w * ratio(target) for w, ratio in weights) / weight * (1 - sum(part for part, at in locked if target < at))
 
 
+def effect_scale(effect: dict, level: int, own: dict | None = None):
+    """효과 하나가 대상 스킬의 딜에 곱하는 배수(30레벨 = 1)를 레벨로 구하는 함수.
+
+    대상 스킬의 딜 ∝ base + uptime × 값(레벨). 값은 본인 문구(own)에 있는 현재·다음 레벨은 그대로 쓰고, 나머지는 수집한 레벨별 표입니다.
+    """
+    known = {}
+    if own and int(own.get("skill_level") or 0) == level:
+        for at, text in ((level, own.get("skill_effect")), (level + 1, own.get("skill_effect_next"))):
+            if found := re.search(effect["pattern"], text or ""):
+                known[at] = float(found[1])
+
+    def strength(target):
+        return effect["base"] + effect["uptime"] * known.get(target, effect["values"][min(target, MAX_LEVEL)])
+    return lambda target: strength(target) / strength(MAX_LEVEL)
+
+
+def affects(effect: dict, skill: str | None) -> bool:
+    """효과가 이 연결 스킬에 걸리는가. skill 이 None 이면 코어에 안 잡힌 딜"""
+    return effect["targets"] == "*" or skill in effect["targets"]
+
+
 def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> dict | None:
     """헥사 강화 추천: 코어마다 다음 강화의 '조각당 딜 증가'를 구해 높은 순으로 줄 세웁니다.
 
@@ -110,12 +132,28 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
     for core in data["cores"]:
         level = min(MAX_LEVEL, levels.get(core["name"], 0))
         share = sum(skill["share"] for skill in core["skills"])
-        ratio, kind = core_ratio(core, level, texts), cost_kind(core, data.get("third"))
-        if share and level < MAX_LEVEL and (ratio is None or kind is None):  # 딜이 없는 코어(솔 야누스 등)는 알릴 것도 없습니다
-            skipped.append({"core": core["name"], "reason": "스킬 문구를 읽지 못함" if ratio is None else "강화 비용 미확인"})
-        cores.append((core, level, share, ratio or (lambda target: 1.0), HEXA["cost"][kind] if kind and ratio else None))
-    # 헥사 만렙을 1로 본 현재 딜. 코어에 안 잡힌 딜(1 − 비중 합)은 헥사와 무관하다고 봅니다.
-    current = 1 - sum(share for _, _, share, _, _ in cores) + sum(share * ratio(level) for _, level, share, ratio, _ in cores)
+        ratio = core_ratio(core, level, texts)
+        if share and level < MAX_LEVEL and ratio is None:  # 딜이 없는 코어(솔 야누스 등)는 알릴 것도 없습니다
+            skipped.append({"core": core["name"], "reason": "스킬 문구를 읽지 못함"})
+        cores.append((core, level, share, ratio or (lambda target: 1.0), HEXA["cost"][cost_kind(core, data.get("third"))] if ratio else None))
+    now = {core["name"]: level for core, level, _, _, _ in cores}
+    effects = [(effect, effect_scale(effect, now[effect["core"]], texts.get(effect["text"]))) for effect in data.get("effects", [])]
+
+    def total(changed=None, target=0):
+        """헥사 만렙을 1로 본 딜. changed 코어만 target 레벨로 바꿔 볼 수 있습니다. 코어에 안 잡힌 딜(1 − 비중 합)은 전체에 걸리는 효과만 받습니다."""
+        def at(name):
+            return target if name == changed else now[name]
+
+        def boost(skill):
+            scale = 1.0
+            for effect, fn in effects:
+                if affects(effect, skill):
+                    scale *= fn(at(effect["core"]))
+            return scale
+        return (1 - sum(share for _, _, share, _, _ in cores)) * boost(None) + sum(
+            ratio(at(core["name"])) * sum(skill["share"] * boost(skill["name"]) for skill in core["skills"]) for core, _, _, ratio, _ in cores)
+
+    current = total()
     rows = []
     for core, level, share, ratio, cost in cores:
         if level >= MAX_LEVEL or cost is None:
@@ -123,7 +161,7 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
         best = None
         # 다음 1레벨과, 수치·비용이 한꺼번에 뛰는 다음 10의 배수 중 조각당 효율이 높은 쪽을 권합니다
         for target in sorted({level + 1, min(MAX_LEVEL, (level // 10 + 1) * 10)}):
-            gain = share * (ratio(target) - ratio(level)) / current
+            gain = total(core["name"], target) / current - 1
             fragments = sum(cost["fragments"][level:target])
             if gain > 0 and (best is None or gain / fragments > best["gain"] / best["fragments"]):
                 best = {"core": core["name"], "type": core["type"], "level": level, "to": target, "gain": gain,

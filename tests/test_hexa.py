@@ -45,6 +45,25 @@ class HexaPlanTests(unittest.TestCase):
         # 29레벨 딜 = 0.9 + 0.08 × 380/390 (플레게톤 0.02 는 아직 없음) = 0.97795, 30레벨이 되면 1
         self.assertEqual((result["multiplier"], result["cores"][0]["to"], result["cores"][0]["gain"]), (0.9779, 30, 2.255))
 
+    def test_buff_core_is_valued_by_the_skills_it_boosts(self):
+        # B 는 자기 딜이 없고 "m VI" 의 최종 데미지를 레벨당 1% 올립니다. M 은 만렙.
+        classes = {"built": "2026-12-16", "classes": {"시험": {"records": 12, "periods": [6], "third": None, "cores": [
+            {"name": "M", "type": "마스터리 코어", "skills": [{"name": "m VI", "share": 0.5, "p1": 100, "p30": 390}]},
+            {"name": "B", "type": "강화 코어", "skills": [{"name": "b 강화", "share": 0.0}]},
+            {"name": "판테온 VI", "type": "공용 코어", "skills": [{"name": "판테온 VI", "share": 0.0, "p1": 100, "p30": 390}]},
+        ], "effects": [{"core": "B", "text": "b 강화", "pattern": r"m 의 최종 데미지 (\d+)%", "base": 100, "uptime": 1, "targets": ["m VI"],
+                        "values": [float(level) for level in range(31)]}]}}}
+        levels = {"character_hexa_core_equipment": [{"hexa_core_name": "M", "hexa_core_level": 30}, {"hexa_core_name": "B", "hexa_core_level": 10},
+                                                    {"hexa_core_name": "판테온 VI", "hexa_core_level": 30}]}
+        with patch.object(hexa, "HEXA_CLASSES", classes):
+            result = hexa.plan("시험", levels, {"character_skill": []})
+            own = hexa.plan("시험", levels, {"character_skill": [{"skill_name": "b 강화", "skill_level": 10, "skill_effect": "m 의 최종 데미지 10%", "skill_effect_next": "m 의 최종 데미지 13%"}]})
+        # 현재 딜 = 0.5 + 0.5 × 110/130 = 0.9231. B 10→11: 0.5 × 1/130 ÷ 0.9231 = 0.417%, 조각 60개
+        self.assertEqual((result["multiplier"], [(row["core"], row["to"], row["gain"], row["fragments"]) for row in result["cores"]]), (0.9231, [("B", 11, 0.417, 60)]))
+        self.assertEqual(own["cores"][0]["gain"], 1.25)  # 본인 문구의 다음 레벨 값 13%: 0.5 × 3/130 ÷ 0.9231
+        # 솔 야누스·솔 헤카테가 아닌 공용 코어는 직업군 공용 코어 비용표 (0→1 조각 90개)
+        self.assertEqual(hexa.HEXA["cost"][hexa.cost_kind({"type": "공용 코어", "name": "판테온 VI"}, None)]["fragments"][0], 90)
+
 
 if __name__ == "__main__":
     unittest.main()
