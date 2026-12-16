@@ -11,7 +11,6 @@ import re
 from app.scoring_config import DATA_DIR, ConfigError, load_toml
 
 MAX_LEVEL = 30
-PLAN_ROWS = 20  # 강화 순서를 몇 줄까지 보여줄지
 # "330%의 데미지로 2번" · (4차 문구) "150%의 데미지로 최대 4명의 적을 2번"
 _HIT = re.compile(r"(\d+(?:\.\d+)?)%의? 데미지로 (?:최대 \d+명의 적을 )?(\d+)번")
 # 타수 없이 적힌 문구: "발당 575%의 데미지" · "520% 데미지의 표창 3개" · "695%의 추가타"
@@ -126,6 +125,7 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
     """헥사 강화 추천: '조각당 딜 증가'가 가장 큰 강화를 하나 고르고, 그만큼 올린 상태에서 다시 고르기를 되풀이한 순서.
 
     그래서 한 번 나온 코어도 그 뒤 강화의 효율이 좋으면 다시 나옵니다. 같은 코어가 잇달아 뽑히면 한 줄로 합칩니다.
+    순서는 올릴 것이 없을 때까지 전부 돌려주고, 몇 줄을 보여줄지는 화면이 정합니다.
     조회에 실패했거나 헥사 코어가 없으면(6차 전직 전) None, 실측이 부족한 직업이면 {"supported": False}
     """
     data = HEXA_CLASSES["classes"].get(char_class)
@@ -150,42 +150,44 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
     now = {core["name"]: level for core, level, _, _, _ in cores}
     effects = [(effect, effect_scale(effect, now[effect["core"]], texts.get(effect["text"]))) for effect in data.get("effects", [])]
     loose = data.get("loose", {})
+    # 강화 순서를 만렙까지 따라가며 수천 번 다시 세므로, 딜을 조각으로 나누고 레벨별 값을 표로 만들어 둡니다.
+    # 조각 = (딜 비중, 그 딜이 속한 코어 또는 None, 걸리는 효과들의 (효과를 가진 코어, 레벨별 배수 표))
+    ratios = {core["name"]: [ratio(target) if target >= level else 0.0 for target in range(MAX_LEVEL + 1)] for core, level, _, ratio, _ in cores}
+    scales = [(effect, (effect["core"], [fn(target) for target in range(MAX_LEVEL + 1)])) for effect, fn in effects]
 
-    def total(changed=None, target=0):
-        """헥사 만렙을 1로 본 딜. changed 코어만 target 레벨로 바꿔 볼 수 있습니다.
+    def piece(share, owner, skill):
+        return share, owner, [scale for effect, scale in scales if affects(effect, skill)]
+    # 코어에 안 잡힌 딜 가운데 효과의 대상인 스킬(loose: 4차 파이널 어택 등)은 그 효과를, 나머지(1 − 비중 합)는 전체에 걸리는 효과만 받습니다
+    pieces = [piece(1 - sum(share for _, _, share, _, _ in cores) - sum(loose.values()), None, None)]
+    pieces += [piece(share, None, name) for name, share in loose.items()]
+    pieces += [piece(skill["share"], core["name"], skill["name"]) for core, _, _, _, _ in cores for skill in core["skills"] if skill["share"]]
+    touched = {name: [part for part in pieces if part[1] == name or any(owner == name for owner, _ in part[2])] for name in now}  # 코어를 올리면 바뀌는 조각
 
-        코어에 안 잡힌 딜 가운데 효과의 대상인 스킬(loose: 4차 파이널 어택 등)은 그 효과를, 나머지(1 − 비중 합)는 전체에 걸리는 효과만 받습니다.
-        """
-        def at(name):
-            return target if name == changed else now[name]
+    def value(part, changed=None, target=0):
+        """헥사 만렙을 1로 본 딜에서 이 조각의 몫. changed 코어만 target 레벨로 바꿔 볼 수 있습니다."""
+        share, owner, boosts = part
+        for name, table in boosts:
+            share *= table[target if name == changed else now[name]]
+        return share * ratios[owner][target if owner == changed else now[owner]] if owner else share
 
-        def boost(skill):
-            scale = 1.0
-            for effect, fn in effects:
-                if affects(effect, skill):
-                    scale *= fn(at(effect["core"]))
-            return scale
-        return (1 - sum(share for _, _, share, _, _ in cores) - sum(loose.values())) * boost(None) + sum(
-            share * boost(name) for name, share in loose.items()) + sum(
-            ratio(at(core["name"])) * sum(skill["share"] * boost(skill["name"]) for skill in core["skills"]) for core, _, _, ratio, _ in cores)
-
-    multiplier = current = total()
+    multiplier = current = sum(map(value, pieces))
     rows = []
     while True:
         best = None
         for core, _, _, _, cost in cores:
-            level = now[core["name"]]
+            level, parts = now[core["name"]], touched[core["name"]]
+            before = sum(map(value, parts))
             # 다음 1레벨과, 수치·비용이 한꺼번에 뛰는 다음 10의 배수 중 조각당 효율이 높은 쪽을 권합니다
             for target in sorted({level + 1, min(MAX_LEVEL, (level // 10 + 1) * 10)} if level < MAX_LEVEL else ()):
-                gain = total(core["name"], target) / current - 1
+                gain = (sum(value(part, core["name"], target) for part in parts) - before) / current
                 fragments = sum(cost["fragments"][level:target])
-                if gain > 0 and (best is None or gain / fragments > best["gain"] / best["fragments"]):
+                if gain > 1e-12 and (best is None or gain / fragments > best["gain"] / best["fragments"]):
                     best = {"core": core["name"], "type": core["type"], "level": level, "to": target, "gain": gain,
                             "fragments": fragments, "erda": sum(cost["erda"][level:target]),
                             # 본인 스킬 조회에 있는 첫 연결 스킬의 아이콘 (아직 열지 않은 코어는 없습니다)
                             "icon": next((icon for skill in core["skills"] for key in (skill["name"], skill.get("text"))
                                           if (icon := (texts.get(key) or {}).get("skill_icon"))), None)}
-        if best is None or (len(rows) == PLAN_ROWS and rows[-1]["core"] != best["core"]):
+        if best is None:
             break
         if rows and rows[-1]["core"] == best["core"]:  # 같은 코어가 잇달아 뽑히면 한 줄로
             last = rows[-1]
@@ -194,8 +196,11 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
         else:
             rows.append(best)
         now[best["core"]] = best["to"]  # 그만큼 올린 상태에서 다음 강화를 고릅니다
-        current *= 1 + best["gain"]
+        current = sum(map(value, pieces))
+    spent = 0
     for row in rows:
+        spent += row["fragments"]
+        row["fragments_total"] = spent  # 이 줄까지 드는 조각 (전체 순서 화면용)
         row["per_100"] = round(row["gain"] / row["fragments"] * 10000, 3)  # 조각 100개당 딜 증가(%)
         row["gain"] = round(row["gain"] * 100, 3)
     # 코어별 현재 상태(시험 화면용): 딜 비중(%)과 30레벨 대비 현재 수치(%)

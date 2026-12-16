@@ -21,6 +21,7 @@ class HexaPlanTests(unittest.TestCase):
         # 그 뒤 E 9→30 은 M 을 다 올린 상태 기준: 0.2 × 41/160 ÷ (0.6923 + 0.2564) = 5.402%
         self.assertEqual([(row["core"], row["level"], row["to"], row["fragments"], row["erda"], row["gain"]) for row in result["cores"]],
                          [("M", 10, 30, 1910, 65, 37.035), ("E", 9, 30, 3020, 104, 5.402)])
+        self.assertEqual([row["fragments_total"] for row in result["cores"]], [1910, 4930])  # 전체 순서 화면의 누적 조각
         # 시험 화면의 코어별 표: 딜 비중 50%, 30레벨 대비 190/390
         self.assertEqual(result["table"][0], {"core": "M", "type": "마스터리 코어", "level": 10, "share": 50.0, "now": 48.7})
 
