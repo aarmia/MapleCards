@@ -1,9 +1,11 @@
 {# 헥사 강화 순서를 '가진 조각'으로 보는 카드 (beta.html 이 끼워 씁니다). 위의 목록과 같은 report.hexa 를 쓰고,
    "이 조각이면 코어마다 몇 레벨까지"를 코어당 한 칸으로 보여 줍니다. 순서는 앞에서부터 쓰는 것이라 예산만큼 자르면 그대로 답이 됩니다.
-   조각은 100개 단위로 올리고 내립니다 (직접 적으면 1개 단위도 됩니다) #}
+   조각은 100개 단위로 올리고 내립니다 (직접 적으면 1개 단위도 됩니다).
+   코어 칸을 누르면 그 코어의 딜 비중과 현재 수치가 아래로 펼쳐집니다 (예전의 '코어별 현재 상태' 표) #}
         <!-- picks: 순서를 강화 한 번씩으로 푼 것. 줄(row)의 points 한 칸 = [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀 증가(%)] -->
         <div class="ui-card p-4 md:p-5 text-sm" x-show="report?.hexa?.supported"
              x-data="{
+                open: null,  // 펼친 코어의 이름 (한 번에 하나)
                 budget: null,  // 직접 넣기 전에는 목록 화면의 '다음 5개'를 올릴 만큼 (100개 단위로 올림)
                 get limit() { const rows = this.report?.hexa?.cores || []; return this.budget ?? Math.ceil(((rows[4] || rows.at(-1))?.fragments_total || 0) / 100) * 100; },
                 get picks() { return (this.report?.hexa?.cores || []).flatMap(row => row.points.map(point => ({ core: row.core, to: point[0], fragments: point[1], erda: point[2], gain: point[3] }))); },
@@ -13,16 +15,15 @@
                 get cores() {
                     // 모든 코어(table)에서 시작해 올린 만큼 레벨을 바꿉니다. 30레벨(MAX)인 코어도 나옵니다. 솔 야누스(사냥용, 딜 없음)는 뺍니다
                     const levels = new Map((this.report?.hexa?.table || []).filter(row => row.core !== '솔 야누스')
-                        .map(row => [row.core, { core: row.core, type: row.type, icon: row.icon, from: row.level, to: row.level }]));
+                        .map(row => [row.core, { core: row.core, type: row.type, icon: row.icon, share: row.share, now: row.now, from: row.level, to: row.level }]));
                     this.done.forEach(pick => { if (levels.has(pick.core)) levels.get(pick.core).to = pick.to; });
                     return [...levels.values()];
                 },
                 // 유형별 묶음: 유형 이름표 아래에 그 유형의 코어를 두 칸씩
                 get groups() { return Object.keys(this.tone).map(type => ({ type, cores: this.cores.filter(core => core.type === type) })).filter(group => group.cores.length); },
              }">
-            <h2 class="font-bold text-neutral-800">가진 조각으로 어디까지 올릴까</h2>
-            <p class="mt-1 text-xs font-medium text-neutral-500 leading-relaxed break-keep">위의 강화 순서를, 넣은 조각만큼 앞에서부터 따라간 결과입니다.</p>
-            <p x-show="!picks.length" class="mt-3 text-sm text-neutral-600">올릴 수 있는 코어가 없습니다.</p>
+            <h2 class="font-bold text-neutral-800">조각 투자 계획</h2>
+            <p class="mt-1 text-xs font-medium text-neutral-500 leading-relaxed break-keep">위의 강화 순서를, 넣은 조각만큼 앞에서부터 따라간 결과입니다. 코어를 누르면 딜 비중과 현재 수치가 나옵니다.</p>
 
             <div x-show="picks.length">
                 <!-- 이름표는 윗줄에: 한 줄에 두면 휴대폰에서 +100 단추가 다음 줄로 밀립니다 -->
@@ -50,18 +51,18 @@
                         <dd class="font-bold text-neutral-900 tabular-nums" x-text="(done.at(-1)?.erda || 0).toLocaleString() + '개'"></dd>
                     </div>
                 </dl>
-                <p class="mt-2 text-xs font-medium text-neutral-500 tabular-nums break-keep" x-show="picks[done.length]"
-                   x-text="picks[done.length] ? '다음 강화: ' + (picks[done.length].core.length > 20 ? picks[done.length].core.slice(0, 20) + '…' : picks[done.length].core) + ' → Lv ' + picks[done.length].to + ' · 조각 ' + (picks[done.length].fragments - limit).toLocaleString() + '개가 더 필요합니다' : ''"></p>
-                <p class="mt-2 text-xs font-medium text-neutral-500" x-show="!picks[done.length]">모든 코어를 만렙까지 올릴 수 있습니다.</p>
+            </div>
 
                 <!-- 유형마다 이름표를 그 묶음 위에 두고, 코어는 두 칸씩. 막대는 레벨 0~30: 회색 = 지금 레벨, 파랑 = 이 조각으로 올리는 구간.
-                     칸이 좁아(휴대폰 약 140px) 이름 · 막대 · 레벨을 세로로 쌓습니다 -->
+                     칸이 좁아(휴대폰 약 140px) 이름 · 막대 · 레벨을 세로로 쌓습니다. 칸을 누르면 그 칸만 아래로 길어집니다(items-start) -->
                 <template x-for="group in groups" :key="group.type">
                     <section class="mt-3">
                         <h3 class="inline-block px-2 py-0.5 rounded border border-neutral-200 text-xs font-bold text-neutral-700" :class="tone[group.type]" x-text="group.type"></h3>
-                        <ul class="mt-1.5 grid grid-cols-2 gap-1.5">
+                        <ul class="mt-1.5 grid grid-cols-2 items-start gap-1.5">
                             <template x-for="core in group.cores" :key="core.core">
-                                <li class="min-w-0 p-2 rounded-md flex items-center gap-2" :class="tone[core.type]">
+                                <li class="min-w-0 rounded-md" :class="tone[core.type]">
+                                <button type="button" class="ui-focus w-full p-2 rounded-md flex items-center gap-2 text-left cursor-pointer hover:bg-neutral-900/5"
+                                        @click="open = open === core.core ? null : core.core" :aria-expanded="open === core.core">
                                     <span class="w-7 h-7 shrink-0 rounded-md border border-neutral-200 bg-white flex items-center justify-center overflow-hidden">
                                         <template x-if="core.icon"><img :src="core.icon" class="w-5 h-5 object-contain" alt=""></template>
                                     </span>
@@ -75,10 +76,16 @@
                                             <span x-text="'Lv ' + core.from"></span><b x-show="core.from >= 30" class="ml-2 font-bold text-neutral-800">MAX</b><span x-show="core.to > core.from"> → <b class="font-bold text-blue-600" x-text="'Lv ' + core.to"></b></span>
                                         </p>
                                     </div>
+                                </button>
+                                <!-- 딜 비중은 헥사 만렙 랭커 기준, 현재 수치는 이 코어가 30레벨일 때의 딜을 100%로 본 값 (지금 레벨 기준) -->
+                                <dl x-show="open === core.core" class="mx-2 pb-2 pt-1.5 border-t border-neutral-900/10 grid grid-cols-2 gap-1 text-xs tabular-nums">
+                                    <div><dt class="font-medium text-neutral-600">딜 비중</dt><dd class="font-bold text-neutral-900" x-text="core.share.toFixed(2) + '%'"></dd></div>
+                                    <div><dt class="font-medium text-neutral-600">현재 수치</dt>
+                                        <dd class="font-bold" :class="core.from >= 30 || !core.share ? 'text-neutral-500' : 'text-blue-600'" x-text="core.share ? core.now.toFixed(1) + '%' : '–'"></dd></div>
+                                </dl>
                                 </li>
                             </template>
                         </ul>
                     </section>
                 </template>
-            </div>
         </div>
