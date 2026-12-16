@@ -1,0 +1,81 @@
+{% extends "beta.html" %}
+
+{# 헥사 강화 순서를 '가진 조각'으로 보는 시험 화면 (/beta/budget). 목록 화면(/beta)과 같은 report.hexa 를 쓰고, 목록 대신
+   "이 조각이면 코어마다 몇 레벨까지"를 코어당 한 줄로 보여 줍니다. 순서는 앞에서부터 쓰는 것이라 예산만큼 자르면 그대로 답이 됩니다 #}
+{% block hexa %}
+        <!-- picks: 순서를 강화 한 번씩으로 푼 것. 줄(row)의 points 한 칸 = [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀 증가(%)] -->
+        <div class="ui-card p-4 md:p-5 text-sm" x-show="report?.hexa?.supported"
+             x-data="{
+                budget: null,  // 직접 넣기 전에는 목록 화면의 '다음 5개'를 올릴 만큼
+                get limit() { const rows = this.report?.hexa?.cores || []; return this.budget ?? ((rows[4] || rows.at(-1))?.fragments_total || 0); },
+                get picks() { return (this.report?.hexa?.cores || []).flatMap(row => row.points.map(point => ({ core: row.core, icon: row.icon, start: row.level, to: point[0], fragments: point[1], erda: point[2], gain: point[3] }))); },
+                get done() { return this.picks.filter(pick => pick.fragments <= this.limit); },
+                get cores() {
+                    const map = new Map(), reached = this.done.length;
+                    this.picks.forEach((pick, index) => {
+                        const core = map.get(pick.core) || map.set(pick.core, { core: pick.core, icon: pick.icon, from: pick.start, to: pick.start }).get(pick.core);
+                        if (index < reached) core.to = pick.to;
+                    });
+                    return [...map.values()];
+                },
+             }">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-bold text-neutral-800">가진 조각으로 어디까지 올릴까</h2>
+                <a href="/beta" class="text-xs font-medium text-blue-600 hover:text-blue-700 underline underline-offset-2">목록으로 보기</a>
+            </div>
+            <p class="mt-3 text-xs font-medium text-amber-800 bg-amber-50 rounded-lg p-3 leading-relaxed break-keep"
+               x-text="'헥사 만렙 랭커의 연무장 기록 ' + report?.hexa?.records + '개와 스킬 설명의 레벨별 수치로 추정한 강화 순서를, 넣은 조각만큼 앞에서부터 따라간 결과입니다. (데이터 ' + report?.hexa?.built + ')'"></p>
+            <p x-show="!picks.length" class="mt-3 text-sm text-neutral-600">올릴 수 있는 코어가 없습니다.</p>
+
+            <div x-show="picks.length">
+                <div class="mt-4 flex items-center gap-3">
+                    <label for="hexa-budget" class="shrink-0 text-xs font-medium text-neutral-500">가진 솔 에르다 조각</label>
+                    <input id="hexa-budget" type="number" inputmode="numeric" min="0" step="1" :value="limit" @input="budget = Math.max(0, Number($event.target.value) || 0)" class="ui-input w-28 h-9 px-2 text-right font-bold tabular-nums">
+                </div>
+                <input type="range" min="0" :max="picks.at(-1)?.fragments || 0" step="1" :value="limit" @input="budget = Number($event.target.value)" aria-label="가진 솔 에르다 조각"
+                       class="mt-3 w-full accent-blue-600 cursor-pointer">
+
+                <!-- 이 조각으로 얻는 것. 조각이 다음 강화에 모자라면 남습니다 -->
+                <dl class="mt-3 grid grid-cols-3 gap-2 text-center">
+                    <div class="rounded-lg bg-neutral-50 border border-neutral-200 py-2">
+                        <dt class="text-xs font-medium text-neutral-500">최종뎀</dt>
+                        <dd class="font-bold text-blue-600 tabular-nums" x-text="'+' + (done.at(-1)?.gain || 0).toFixed(2) + '%'"></dd>
+                    </div>
+                    <div class="rounded-lg bg-neutral-50 border border-neutral-200 py-2">
+                        <dt class="text-xs font-medium text-neutral-500">쓰는 조각</dt>
+                        <dd class="font-bold text-neutral-900 tabular-nums" x-text="(done.at(-1)?.fragments || 0).toLocaleString() + '개'"></dd>
+                    </div>
+                    <div class="rounded-lg bg-neutral-50 border border-neutral-200 py-2">
+                        <dt class="text-xs font-medium text-neutral-500">솔 에르다</dt>
+                        <dd class="font-bold text-neutral-900 tabular-nums" x-text="(done.at(-1)?.erda || 0).toLocaleString() + '개'"></dd>
+                    </div>
+                </dl>
+                <p class="mt-2 text-xs font-medium text-neutral-500 tabular-nums break-keep" x-show="picks[done.length]"
+                   x-text="picks[done.length] ? '다음 강화: ' + (picks[done.length].core.length > 20 ? picks[done.length].core.slice(0, 20) + '…' : picks[done.length].core) + ' → Lv ' + picks[done.length].to + ' · 조각 ' + (picks[done.length].fragments - limit).toLocaleString() + '개가 더 필요합니다' : ''"></p>
+                <p class="mt-2 text-xs font-medium text-neutral-500" x-show="!picks[done.length]">모든 코어를 만렙까지 올릴 수 있습니다.</p>
+
+                <!-- 코어당 한 줄. 막대는 레벨 0~30: 회색 = 지금 레벨, 파랑 = 이 조각으로 올리는 구간 -->
+                <ul class="mt-3 divide-y divide-neutral-200 border-y border-neutral-200">
+                    <template x-for="core in cores" :key="core.core">
+                        <li class="py-2 flex items-center gap-3">
+                            <span class="w-8 h-8 shrink-0 rounded-md border border-neutral-200 bg-neutral-50 flex items-center justify-center overflow-hidden">
+                                <template x-if="core.icon"><img :src="core.icon" class="w-6 h-6 object-contain" alt=""></template>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-xs font-medium" :class="core.to > core.from ? 'text-neutral-800' : 'text-neutral-500'" :title="core.core" x-text="core.core"></p>
+                                <div class="mt-1 flex h-2 rounded-full bg-neutral-200 overflow-hidden" aria-hidden="true">
+                                    <div class="bg-neutral-400" :style="'width:' + (core.from / 30 * 100) + '%'"></div>
+                                    <div class="bg-blue-600" :style="'width:' + ((core.to - core.from) / 30 * 100) + '%'"></div>
+                                </div>
+                            </div>
+                            <p class="w-24 shrink-0 text-right text-xs font-medium text-neutral-500 tabular-nums whitespace-nowrap">
+                                <span x-text="'Lv ' + core.from"></span><span x-show="core.to > core.from"> → <b class="text-sm font-bold text-blue-600" x-text="'Lv ' + core.to"></b></span>
+                            </p>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+            <p x-show="report?.hexa?.skipped?.length" class="mt-2 text-xs font-medium text-neutral-500 break-keep"
+               x-text="'계산에서 뺀 코어: ' + (report?.hexa?.skipped || []).map(item => item.core + '(' + item.reason + ')').join(', ')"></p>
+        </div>
+{% endblock %}

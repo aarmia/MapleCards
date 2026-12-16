@@ -176,6 +176,12 @@ async def beta_page(request: Request):
     return await _page(request, "beta.html", hexa_classes=" · ".join(HEXA_CLASSES["classes"]))
 
 
+# 같은 강화 순서를 목록 대신 '가진 조각으로 어디까지'로 보는 시험 화면
+@app.get("/beta/budget", response_class=HTMLResponse)
+async def beta_budget_page(request: Request):
+    return await _page(request, "beta_budget.html", hexa_classes=" · ".join(HEXA_CLASSES["classes"]))
+
+
 @app.get("/robots.txt", response_class=PlainTextResponse)
 async def robots_txt():
     return f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml"

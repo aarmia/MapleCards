@@ -25,6 +25,8 @@
         <p x-show="report?.hexa && !report.hexa.supported" class="ui-card p-4 text-sm text-neutral-600 leading-relaxed break-keep">
             이 직업은 연무장 실측 기록이 아직 충분하지 않아 헥사 강화 순서를 보여 드리지 않습니다. 지원 직업: <span class="font-bold text-neutral-800">{{ hexa_classes }}</span></p>
 
+        {# 헥사 결과 본문. /beta/budget(beta_budget.html)은 이 칸만 바꿔 끼웁니다 #}
+        {% block hexa %}
         <div class="ui-card p-4 md:p-5 text-sm" x-show="report?.hexa?.supported" x-data="{ hexaTab: 'next' }">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="font-bold text-neutral-800">다음에 올릴 코어</h2>
@@ -39,23 +41,22 @@
             </div>
             <p class="mt-3 text-xs font-medium text-amber-800 bg-amber-50 rounded-lg p-3 leading-relaxed break-keep"
                x-text="'헥사 만렙 랭커의 연무장 기록 ' + report?.hexa?.records + '개에서 잰 스킬별 딜 비중과, 스킬 설명의 레벨별 수치로 추정한 값입니다. 조각 100개당 최종뎀이 가장 많이 오르는 강화를 하나씩 골라, 그만큼 올렸다고 보고 다음을 고른 순서입니다. 같은 코어가 뒤에 다시 나올 수 있습니다. (데이터 ' + report?.hexa?.built + ')'"></p>
+            <p class="mt-2 text-xs font-medium text-neutral-500 break-keep">다른 방식 시험: <a href="/beta/budget" class="text-blue-600 hover:text-blue-700 underline underline-offset-2">가진 조각으로 어디까지 올릴지 보기</a> (닉네임을 다시 넣어야 합니다)</p>
             <p x-show="!report?.hexa?.cores?.length" class="mt-3 text-sm text-neutral-600">올릴 수 있는 코어가 없습니다.</p>
             <!-- 전체 보기: 만렙까지의 모든 단계를 한 줄씩 (순서 · 아이콘 · 코어 · 레벨 · 조각과 여기까지의 누적 조각) -->
             <div x-show="hexaTab === 'all' && report?.hexa?.cores?.length">
                 <p class="mt-3 text-xs font-medium text-neutral-500 tabular-nums"
-                   x-text="'만렙까지 ' + (report?.hexa?.cores || []).length + '단계 · 솔 에르다 조각 ' + ((report?.hexa?.cores || []).at(-1)?.fragments_total || 0).toLocaleString() + '개'"></p>
+                   x-text="'만렙까지 ' + (report?.hexa?.cores || []).length + '단계 · 솔 에르다 조각 ' + ((report?.hexa?.cores || []).at(-1)?.fragments_total || 0).toLocaleString() + '개 · 솔 에르다 ' + (report?.hexa?.cores || []).reduce((sum, row) => sum + row.erda, 0).toLocaleString() + '개'"></p>
                 <ol class="mt-2 max-h-[32rem] overflow-y-auto divide-y divide-neutral-200 border-y border-neutral-200">
                     <template x-for="(row, index) in (report?.hexa?.cores || [])" :key="index">
-                        <li class="py-1.5 pr-2 flex items-center gap-2 text-xs font-medium text-neutral-500 tabular-nums">
+                        <li class="py-1.5 pr-2 flex items-center gap-2 sm:gap-4 text-xs font-medium text-neutral-500 tabular-nums">
                             <span class="w-6 shrink-0 text-right" x-text="index + 1"></span>
                             <span class="w-6 h-6 shrink-0 rounded border border-neutral-200 bg-neutral-50 flex items-center justify-center overflow-hidden">
                                 <template x-if="row.icon"><img :src="row.icon" class="w-5 h-5 object-contain" alt=""></template>
                             </span>
-                            <!-- 이름 아래에 레벨을 둡니다: 옆에 두면 휴대폰에서 이름이 네 글자쯤에서 잘립니다 -->
-                            <span class="min-w-0 flex-1 leading-tight">
-                                <span class="block truncate text-neutral-800" :title="row.core" x-text="row.core"></span>
-                                <span class="block"><span x-text="'Lv ' + row.level + ' → '"></span><b class="font-bold text-neutral-900" x-text="'Lv ' + row.to"></b></span>
-                            </span>
+                            <!-- 이름과 레벨을 한 줄에. 레벨 칸은 폭을 고정해 줄마다 같은 자리에 옵니다. 휴대폰은 칸이 좁아 이름만 두 줄까지, 'Lv' 는 뺍니다 -->
+                            <span class="min-w-0 flex-1 line-clamp-2 sm:line-clamp-1 break-all leading-tight text-neutral-800" :title="row.core" x-text="row.core"></span>
+                            <span class="w-14 sm:w-24 shrink-0 text-right whitespace-nowrap"><span class="hidden sm:inline">Lv </span><span x-text="row.level + ' → '"></span><b class="font-bold text-neutral-900"><span class="hidden sm:inline">Lv </span><span x-text="row.to"></span></b></span>
                             <span class="w-[4.5rem] shrink-0 text-right leading-tight">
                                 <span class="block" x-text="'조각 ' + row.fragments.toLocaleString()"></span>
                                 <span class="block" x-text="'누적 ' + row.fragments_total.toLocaleString()"></span>
@@ -114,6 +115,7 @@
                 </tbody>
             </table>
         </div>
+        {% endblock %}
 
         <ul x-show="report?.hexa?.supported" class="ui-card p-4 md:p-5 list-disc pl-9 md:pl-10 space-y-1.5 text-xs text-neutral-600 leading-relaxed break-keep">
             <li>스킬을 쓰는 순서와 횟수는 랭커와 같다고 봅니다. 내 조작과 쿨타임 감소에 따라 실제 비중은 다를 수 있습니다.</li>

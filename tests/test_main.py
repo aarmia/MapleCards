@@ -125,11 +125,15 @@ class MainEndpointTests(unittest.IsolatedAsyncioTestCase):
     async def test_beta_page_is_hidden_from_search_and_lists_supported_classes(self):
         async with client() as c:
             beta, sitemap, root = await c.get("/beta"), await c.get("/sitemap.xml"), await c.get("/")
+            budget = await c.get("/beta/budget")
 
         self.assertEqual(beta.status_code, 200)
         self.assertIn('<meta name="robots" content="noindex">', beta.text)
         self.assertIn("지원 직업", beta.text)
         self.assertIn("나이트워커", beta.text)
+        # 가진 조각으로 보는 화면은 같은 틀에 본문만 바꿉니다
+        self.assertEqual((budget.status_code, '<meta name="robots" content="noindex">' in budget.text, "가진 솔 에르다 조각" in budget.text, "전체 보기" in budget.text),
+                         (200, True, True, False))
         self.assertNotIn("beta", sitemap.text)
         self.assertNotIn("noindex", root.text)  # 본 화면은 그대로 검색에 걸립니다
 

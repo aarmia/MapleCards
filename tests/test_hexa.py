@@ -22,6 +22,8 @@ class HexaPlanTests(unittest.TestCase):
         self.assertEqual([(row["core"], row["level"], row["to"], row["fragments"], row["erda"], row["gain"]) for row in result["cores"]],
                          [("M", 10, 30, 1910, 65, 37.035), ("E", 9, 30, 3020, 104, 5.402)])
         self.assertEqual([row["fragments_total"] for row in result["cores"]], [1910, 4930])  # 전체 순서 화면의 누적 조각
+        # 강화 한 번마다의 누적 값: M 10→11 은 조각 40개 · 솔 에르다 2개 · 0.5 × 10/390 ÷ 0.6923 = 1.852%
+        self.assertEqual((result["cores"][0]["points"][0], result["cores"][1]["points"][-1][:3]), ([11, 40, 2, 1.852], [30, 4930, 169]))
         # 시험 화면의 코어별 표: 딜 비중 50%, 30레벨 대비 190/390
         self.assertEqual(result["table"][0], {"core": "M", "type": "마스터리 코어", "level": 10, "share": 50.0, "now": 48.7})
 

@@ -171,7 +171,7 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
         return share * ratios[owner][target if owner == changed else now[owner]] if owner else share
 
     multiplier = current = sum(map(value, pieces))
-    rows = []
+    rows, spent, spent_erda = [], 0, 0
     while True:
         best = None
         for core, _, _, _, cost in cores:
@@ -189,18 +189,20 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
                                           if (icon := (texts.get(key) or {}).get("skill_icon"))), None)}
         if best is None:
             break
+        now[best["core"]] = best["to"]  # 그만큼 올린 상태에서 다음 강화를 고릅니다
+        current = sum(map(value, pieces))
+        spent, spent_erda = spent + best["fragments"], spent_erda + best["erda"]
+        # 강화 한 번마다 [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀 증가(%)]: 가진 조각으로 어디까지 가는지 보는 화면용
+        point = [best["to"], spent, spent_erda, round((current / multiplier - 1) * 100, 3)]
         if rows and rows[-1]["core"] == best["core"]:  # 같은 코어가 잇달아 뽑히면 한 줄로
             last = rows[-1]
             last.update(to=best["to"], gain=(1 + last["gain"]) * (1 + best["gain"]) - 1,
                         fragments=last["fragments"] + best["fragments"], erda=last["erda"] + best["erda"])
+            last["points"].append(point)
         else:
-            rows.append(best)
-        now[best["core"]] = best["to"]  # 그만큼 올린 상태에서 다음 강화를 고릅니다
-        current = sum(map(value, pieces))
-    spent = 0
+            rows.append({**best, "points": [point]})
     for row in rows:
-        spent += row["fragments"]
-        row["fragments_total"] = spent  # 이 줄까지 드는 조각 (전체 순서 화면용)
+        row["fragments_total"] = row["points"][-1][1]  # 이 줄까지 드는 조각 (전체 순서 화면용)
         row["per_100"] = round(row["gain"] / row["fragments"] * 10000, 3)  # 조각 100개당 딜 증가(%)
         row["gain"] = round(row["gain"] * 100, 3)
     # 코어별 현재 상태(시험 화면용): 딜 비중(%)과 30레벨 대비 현재 수치(%)
