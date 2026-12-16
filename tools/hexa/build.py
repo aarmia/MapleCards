@@ -255,6 +255,9 @@ def build(name, records, bank, raw, alias):
                     skill["p0"] = min(base[max(base)], skill["p1"])
                     if base[max(base)] > skill["p1"]:
                         capped.append(skill["name"])
+            formula = HEXA.get("hecate", {}).get(name) if skill["name"] == "솔 헤카테" else None
+            if formula:  # 본체 문구는 API 에 0%로 내려옵니다: hexa.toml [hecate] 의 직업별 식
+                skill["p1"], skill["p30"] = formula[0] + formula[1], formula[0] + MAX_LEVEL * formula[1]
             skills.append(skill)
         cores.append({"name": core["hexa_core_name"], "type": core["hexa_core_type"], "skills": skills})
     third = [core["name"] for core in cores if core["type"] == "스킬 코어"][2:3]
