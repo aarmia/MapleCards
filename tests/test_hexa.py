@@ -25,7 +25,7 @@ class HexaPlanTests(unittest.TestCase):
         # 강화 한 번마다의 누적 값: M 10→11 은 조각 40개 · 솔 에르다 2개 · 0.5 × 10/390 ÷ 0.6923 = 1.852%
         self.assertEqual((result["cores"][0]["points"][0], result["cores"][1]["points"][-1][:3]), ([11, 40, 2, 1.852], [30, 4930, 169]))
         # 시험 화면의 코어별 표: 딜 비중 50%, 30레벨 대비 190/390
-        self.assertEqual(result["table"][0], {"core": "M", "type": "마스터리 코어", "level": 10, "share": 50.0, "now": 48.7})
+        self.assertEqual(result["table"][0], {"core": "M", "type": "마스터리 코어", "level": 10, "share": 50.0, "now": 48.7, "icon": None})
 
     def test_own_skill_text_replaces_the_estimate(self):
         skill = {"skill_name": "m VI", "skill_level": 10, "skill_effect": "200%의 데미지로 1번 공격", "skill_effect_next": "215%의 데미지로 1번 공격", "skill_icon": "m.png"}

@@ -170,6 +170,9 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
             share *= table[target if name == changed else now[name]]
         return share * ratios[owner][target if owner == changed else now[owner]] if owner else share
 
+    # 본인 스킬 조회에 있는 첫 연결 스킬의 아이콘 (아직 열지 않은 코어는 없습니다)
+    icons = {core["name"]: next((icon for skill in core["skills"] for key in (skill["name"], skill.get("text"))
+                                 if (icon := (texts.get(key) or {}).get("skill_icon"))), None) for core, _, _, _, _ in cores}
     multiplier = current = sum(map(value, pieces))
     rows, spent, spent_erda = [], 0, 0
     while True:
@@ -183,10 +186,7 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
                 fragments = sum(cost["fragments"][level:target])
                 if gain > 1e-12 and (best is None or gain / fragments > best["gain"] / best["fragments"]):
                     best = {"core": core["name"], "type": core["type"], "level": level, "to": target, "gain": gain,
-                            "fragments": fragments, "erda": sum(cost["erda"][level:target]),
-                            # 본인 스킬 조회에 있는 첫 연결 스킬의 아이콘 (아직 열지 않은 코어는 없습니다)
-                            "icon": next((icon for skill in core["skills"] for key in (skill["name"], skill.get("text"))
-                                          if (icon := (texts.get(key) or {}).get("skill_icon"))), None)}
+                            "fragments": fragments, "erda": sum(cost["erda"][level:target]), "icon": icons[core["name"]]}
         if best is None:
             break
         now[best["core"]] = best["to"]  # 그만큼 올린 상태에서 다음 강화를 고릅니다
@@ -205,8 +205,9 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
         row["fragments_total"] = row["points"][-1][1]  # 이 줄까지 드는 조각 (전체 순서 화면용)
         row["per_100"] = round(row["gain"] / row["fragments"] * 10000, 3)  # 조각 100개당 딜 증가(%)
         row["gain"] = round(row["gain"] * 100, 3)
-    # 코어별 현재 상태(시험 화면용): 딜 비중(%)과 30레벨 대비 현재 수치(%)
-    table = [{"core": core["name"], "type": core["type"], "level": level, "share": round(share * 100, 2), "now": round(ratio(level) * 100, 1)}
+    # 코어별 현재 상태(시험 화면용): 딜 비중(%)과 30레벨 대비 현재 수치(%). 만렙이라 순서에 안 나오는 코어도 여기에는 있습니다
+    table = [{"core": core["name"], "type": core["type"], "level": level, "share": round(share * 100, 2), "now": round(ratio(level) * 100, 1),
+              "icon": icons[core["name"]]}
              for core, level, share, ratio, _ in cores]
     return {"supported": True, "multiplier": round(multiplier, 4), "cores": rows, "skipped": skipped, "table": table,
             "records": data["records"], "periods": data["periods"], "built": HEXA_CLASSES["built"]}
