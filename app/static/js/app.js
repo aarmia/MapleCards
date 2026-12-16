@@ -570,6 +570,7 @@ document.addEventListener('alpine:init', () => {
                 for (const action of item.spec_up || []) rows.push(this.priceAction({ ...action, item }, unit));
             }
             for (const action of this.report.spec_up?.symbols || []) rows.push(this.priceAction(action, unit));
+            for (const action of this.hexaActions()) rows.push(this.priceAction(action, unit));
             if (raw) return rows;
             const planning = budget != null;
             // 매물 교체는 아이템마다 효율이 가장 좋은 등급 하나만 남깁니다 (시세에 따라 바뀌므로 화면에서 고릅니다).
@@ -591,6 +592,8 @@ document.addEventListener('alpine:init', () => {
             const queues = {};
             for (const a of rows) if (a.axis === '스타포스') (queues[queue(a)] ||= []).push(a);
             for (const queue of Object.values(queues)) queue.sort((a, b) => a.star - b.star);
+            // 헥사 강화는 서버가 정한 순서대로만: 각 강화의 최종뎀이 바로 앞 강화까지 한 상태 대비입니다
+            const hexaQueue = rows.filter(a => a.item.hexa);
             const pending = new Set(rows), result = [], pickedChains = new Set();
             const slotCache = new Map();  // 칸 목록은 추천마다 한 번만 만듭니다 (예산 계획은 후보를 수천 번 비교)
             const slotsOf = a => { let slots = slotCache.get(a); if (!slots) slotCache.set(a, slots = a.slots || [a.item.slot]); return slots; };
@@ -612,6 +615,7 @@ document.addEventListener('alpine:init', () => {
                 let action = null, best = null;
                 for (const a of pending) {
                     if (a.axis === '스타포스' && queues[queue(a)][0] !== a) continue;
+                    if (a.item.hexa && hexaQueue[0] !== a) continue;
                     if (a.chain && [...pending].some(p => p.chain && p.chain < a.chain)) continue;  // 광휘는 정해진 순서대로
                     if (a.after_chain && !pickedChains.has(a.after_chain)) continue;  // 그 광휘 교체를 고른 뒤에만
                     const now = offer(a);
@@ -637,6 +641,7 @@ document.addEventListener('alpine:init', () => {
                     }
                 }
                 if (action.axis === '스타포스') queues[queue(action)].shift();
+                if (action.item.hexa) hexaQueue.shift();
                 const previous = result[result.length - 1];
                 if (!(previous && this.joinStep(previous, action, unit))) result.push({ ...action });
             }
@@ -651,19 +656,23 @@ document.addEventListener('alpine:init', () => {
             return [...groups.values()].map(parts => this.mergeParts(parts, unit));
         },
 
-        // 같은 아이템의 이어지는 단계(스타포스 성, 심볼 레벨)면 action 을 previous 에 합치고 true 를 돌려줍니다.
-        // 낮은 단계가 더 싸서(심볼) 또는 대기열 규칙으로(스타포스) 항상 낮은 단계가 먼저 옵니다.
+        // 같은 아이템의 이어지는 단계(스타포스 성, 심볼 레벨, 헥사 코어 레벨)면 action 을 previous 에 합치고 true 를 돌려줍니다.
+        // 낮은 단계가 더 싸서(심볼) 또는 대기열 규칙으로(스타포스·헥사) 항상 낮은 단계가 먼저 옵니다.
         joinStep(previous, action, unit) {
-            const symbol = !!action.item.symbol;
-            if (!(action.axis === '스타포스' || symbol) || previous.axis !== action.axis || previous.item.slot !== action.item.slot
+            const symbol = !!action.item.symbol, hexa = !!action.item.hexa;
+            if (!(action.axis === '스타포스' || symbol || hexa) || previous.axis !== action.axis || previous.item.slot !== action.item.slot
                 || previous.target_star !== action.star || (previous.after_chain || 0) !== (action.after_chain || 0)) return false;
             const perPct = previous.stat_conversion || this.report.spec_up?.final_damage_per_pct || previous.final_damage / previous.gain;
             previous.final_damage = 100 * ((1 + previous.final_damage / 100) * (1 + action.final_damage / 100) - 1);
             previous.gain = previous.final_damage / perPct;
             previous.cost += action.cost;
             previous.target_star = action.target_star;
-            previous.label = (previous.prefix || '') + previous.star + '→' + previous.target_star + (symbol ? '레벨' : '성');
+            previous.label = (previous.prefix || '') + previous.star + '→' + previous.target_star + (symbol || hexa ? '레벨' : '성');
             if (symbol) previous.stat_gain += action.stat_gain;
+            if (hexa) {  // 비용은 조각 수 × 시세로 다시 매기므로(priceAction) 조각 수를 합칩니다
+                previous.material = { ...previous.material, count: previous.material.count + action.material.count };
+                previous.erda += action.erda;
+            }
             if (previous.index_gain != null || action.index_gain != null)
                 previous.index_gain = Math.round(((previous.index_gain || 0) + (action.index_gain || 0)) * 10) / 10;
             previous.efficiency = previous.gain / (previous.cost / unit);
@@ -699,6 +708,27 @@ document.addEventListener('alpine:init', () => {
                 index_gain: indexed.length ? Math.round(indexed.reduce((sum, part) => sum + part.index_gain, 0) * 10) / 10 : null };
         },
 
+        // 헥사 강화 후보: 서버가 정한 순서(report.hexa.cores, app/hexa.py)를 강화 한 번씩으로 풉니다.
+        // 줄의 points 한 칸 = [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀(%)]. 비용은 조각 수 × 조각 시세(material)로 매깁니다.
+        // 장비처럼 다루려고 코어를 아이템 자리에 둡니다 (item.hexa, 칸 이름 = '헥사 ' + 코어 이름)
+        hexaActions() {
+            const perPct = this.report?.spec_up?.final_damage_per_pct || 0;
+            let last = [0, 0, 0, 0];
+            return (this.report?.hexa?.cores || []).flatMap(row => {
+                let from = row.level;
+                return row.points.map(point => {
+                    const damage = 100 * ((1 + point[3] / 100) / (1 + last[3] / 100) - 1);
+                    const action = { axis: '헥사', label: from + '→' + point[0] + '레벨', star: from, target_star: point[0],
+                        final_damage: damage, gain: perPct > 0 ? damage / perPct : 0, erda: point[2] - last[2],
+                        material: { name: '솔 에르다 조각', count: point[1] - last[1], meso: 0, unit: '만' },
+                        item: { hexa: true, slot: '헥사 ' + row.core, name: row.core, part: row.type, icon: row.icon } };
+                    from = point[0];
+                    last = point;
+                    return action;
+                });
+            });
+        },
+
         formatEfficiency(value) {
             const n = Number(value) || 0;
             return n >= 0.1 ? n.toFixed(2) : n.toFixed(3);
@@ -717,6 +747,7 @@ document.addEventListener('alpine:init', () => {
         specActionNote(action) {
             if (action.axis === '매물 교체') return '';
             if (action.item.symbol) return '주스탯 +' + action.stat_gain + ' (% 미적용)';
+            if (action.item.hexa) return '솔 에르다 조각 ' + action.material.count.toLocaleString() + '개 · 솔 에르다 ' + action.erda + '개 (솔 에르다는 비용에 넣지 않습니다)';
             if (action.axis === '상위 교체') return action.set_change || '';
             return action.detail || '';
         },
@@ -788,6 +819,9 @@ document.addEventListener('alpine:init', () => {
             const saved = this.specUpMaterials[action.material.name];
             return saved ?? (pricing()?.materials?.[action.material.name] || 0);
         },
+
+        // 시세 입력 칸의 단위: 기본은 억, 솔 에르다 조각은 만 (저장하는 값은 모두 억)
+        materialScale(action) { return action.material.unit === '만' ? 1e4 : 1; },
 
         materialPriceCustom(action) {
             return this.specUpMaterials[action.material.name] !== undefined;

@@ -24,6 +24,7 @@ from app.calculator import calculate_item_score, flame_best_add_option, max_star
 from app.damage_index import ReplacementModel, flame_options, line_options
 from app.flame_damage import distribution as flame_moments
 from app.flame_damage import rewards as flame_rewards
+from app.hexa import HEXA
 from app.potential import StatContext, analyze_lines, convert_line
 from app.scoring_config import CLASSES, DATA_DIR, POTENTIAL, SCORING, SPEC_UP, STARFORCE_COST
 from app.set_projection import (
@@ -1434,8 +1435,10 @@ def attach_spec_up(rows: list, items: list, context: StatContext, class_name: st
 
 def pricing_config() -> dict:
     """화면이 시세로 비용을 계산하는 데 쓰는 설정 (페이지의 window.MECULATOR_PRICING).
-    starforce = 확률·비용 분모·이벤트·파괴 방지·복구, base_price = 노작 시세 기본값 표, materials = 연마석·소울 에테르 기본 시세(억)."""
+    starforce = 확률·비용 분모·이벤트·파괴 방지·복구, base_price = 노작 시세 기본값 표,
+    materials = 연마석·소울 에테르·솔 에르다 조각(헥사 강화, hexa.toml) 기본 시세(억)."""
     raw = STARFORCE_COST.raw
     return {"starforce": {key: raw[key] for key in ("event", "odds", "cost_denominator", "prevention", "restore")},
-            "base_price": raw["base_price"], "materials": {**SPEC_UP.seed_ring.materials.raw, **SPEC_UP.soul.materials.raw},
+            "base_price": raw["base_price"],
+            "materials": {**SPEC_UP.seed_ring.materials.raw, **SPEC_UP.soul.materials.raw, "솔 에르다 조각": HEXA["price"]["fragment"] / EOK},
             "as_of": raw["base_price"].get("as_of")}

@@ -192,8 +192,8 @@ def plan(char_class: str, hexa_core: dict | None, hexa_skill: dict | None) -> di
         now[best["core"]] = best["to"]  # 그만큼 올린 상태에서 다음 강화를 고릅니다
         current = sum(map(value, pieces))
         spent, spent_erda = spent + best["fragments"], spent_erda + best["erda"]
-        # 강화 한 번마다 [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀 증가(%)]: 가진 조각으로 어디까지 가는지 보는 화면용
-        point = [best["to"], spent, spent_erda, round((current / multiplier - 1) * 100, 3)]
+        # 강화 한 번마다 [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀 증가(%)]: 조각 투자 계획과 스펙업 추천(app.js hexaActions)이 씁니다
+        point = [best["to"], spent, spent_erda, round((current / multiplier - 1) * 100, 4)]
         if rows and rows[-1]["core"] == best["core"]:  # 같은 코어가 잇달아 뽑히면 한 줄로
             last = rows[-1]
             last.update(to=best["to"], gain=(1 + last["gain"]) * (1 + best["gain"]) - 1,

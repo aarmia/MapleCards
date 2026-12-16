@@ -122,17 +122,14 @@ class MainEndpointTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('window.MECULATOR_PRICING = {"starforce"', response.text)  # 시세 비용은 화면이 계산
         self.assertIn(f'property="og:image" content="{SITE_URL}/static/images/og.png"', response.text)  # 공유 미리보기
 
-    async def test_beta_page_is_hidden_from_search_and_lists_supported_classes(self):
+    async def test_hexa_tab_is_part_of_the_main_page(self):
         async with client() as c:
-            beta, sitemap, root = await c.get("/beta"), await c.get("/sitemap.xml"), await c.get("/")
+            root, beta = await c.get("/"), await c.get("/beta")
 
-        self.assertEqual(beta.status_code, 200)
-        self.assertIn('<meta name="robots" content="noindex">', beta.text)
-        self.assertIn("지원 직업", beta.text)
-        self.assertIn("나이트워커", beta.text)
-        self.assertIn("가진 솔 에르다 조각", beta.text)  # 가진 조각으로 보는 카드도 같은 화면에 있습니다
-        self.assertNotIn("beta", sitemap.text)
-        self.assertNotIn("noindex", root.text)  # 본 화면은 그대로 검색에 걸립니다
+        # 헥사 강화는 본 화면의 세 번째 탭: 지원 직업 안내와 조각 투자 계획이 들어 있고, 예전 시험 화면 주소는 없습니다
+        self.assertEqual((beta.status_code, "noindex" in root.text), (404, False))
+        for text in ("['hexa', '헥사 강화', '헥사']", "지원 직업", "나이트워커", "가진 솔 에르다 조각"):
+            self.assertIn(text, root.text)
 
     async def test_static_files_carry_a_cache_lifetime(self):
         async with client() as c:

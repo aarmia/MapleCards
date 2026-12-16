@@ -286,3 +286,27 @@ assert.equal(stored['specup-prices'], '{"테스트 반지":12.5}');
 app.resetSpecUpPrice(priced); app.resetMaterialPrice(priced);
 assert.equal(JSON.stringify([app.specUpPrices, app.specUpMaterials, stored['specup-materials']]), '[{},{},"{}"]');
 console.log('meso text and price overrides: OK');
+
+// 헥사 코어 강화도 같은 목록에 섞입니다 (app.js hexaActions). 비용 = 조각 수 × 조각 시세(기본 550만), 서버가 정한 순서대로만,
+// 이어지는 레벨은 한 줄. points 한 칸 = [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀(%)]
+assert.equal(pricing.materials['솔 에르다 조각'], 0.055);
+app.report = {spec_up: {unit: 1e10, final_damage_per_pct: 0.5}, results: [
+    {slot: 'b', name: 'B', spec_up: [{axis: '잠재', gain: 1, final_damage: 1, cost: 1e10}]},  // 100억당 1%
+], hexa: {cores: [
+    // M 1→2: +0.05%, 조각 100개(5.5억) = 100억당 0.91%. M 2→3: +2%, 조각 100개 = 100억당 36% 지만 1→2 뒤에만
+    {core: 'M', type: '마스터리 코어', level: 1, icon: 'm.png', points: [[2, 100, 2, 0.05], [3, 200, 4, 2.051]]},
+    {core: 'S', type: '스킬 코어', level: 0, icon: null, points: [[1, 500, 13, 2.1]]},  // +0.048%, 조각 300개
+]}};
+const mixed = () => app.specUpActions();
+assert.equal(mixed().map(a => a.item.slot).join(), 'b,헥사 M,헥사 S');  // 장비가 먼저, 헥사는 순서대로
+const coreM = () => mixed().find(a => a.item.slot === '헥사 M');
+assert.equal([coreM().label, coreM().cost, coreM().material.count, coreM().erda].join(), '1→3레벨,1100000000,200,4');
+assert.ok(Math.abs(coreM().final_damage - 2.051) < 1e-9 && Math.abs(coreM().gain - 2.051 / 0.5) < 1e-9);
+assert.equal(app.materialScale(coreM()), 1e4);  // 조각 시세 칸은 만 단위 (저장은 억)
+app.setMaterialPrice(coreM(), 100 / app.materialScale(coreM()));  // 조각 100만: M 1→2 가 100억당 5% 로 장비를 앞섭니다
+assert.equal([mixed()[0].item.slot, coreM().cost].join(), '헥사 M,200000000');
+app.resetMaterialPrice(coreM());
+// 예산 계획: 6억이면 M 1→2 (5.5억)까지만, 12억이면 M 1→3 (11억). 장비(100억)와 S(27.5억)는 못 담습니다
+assert.equal(app.specUpActions(false, 6e8).map(a => a.item.slot + ' ' + a.label).join(), '헥사 M 1→2레벨');
+assert.equal(app.specUpActions(false, 12e8).map(a => a.item.slot + ' ' + a.label + ' ' + a.cost).join(), '헥사 M 1→3레벨 1100000000');
+console.log('hexa upgrades in the spec-up order: OK');

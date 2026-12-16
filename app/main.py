@@ -167,13 +167,8 @@ async def _page(request: Request, name: str, **extra):
 
 @app.get("/", response_class=HTMLResponse)
 async def read_root(request: Request):
-    return await _page(request, "index.html")
-
-
-# 헥사 강화 순서 시험 화면. 검색에 걸리지 않게 noindex 를 달고 sitemap 에도 넣지 않습니다.
-@app.get("/beta", response_class=HTMLResponse)
-async def beta_page(request: Request):
-    return await _page(request, "beta.html", hexa_classes=" · ".join(HEXA_CLASSES["classes"]))
+    # hexa_classes: 헥사 강화 탭의 '지원 직업' 안내
+    return await _page(request, "index.html", hexa_classes=" · ".join(HEXA_CLASSES["classes"]))
 
 
 @app.get("/robots.txt", response_class=PlainTextResponse)
