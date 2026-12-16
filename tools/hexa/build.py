@@ -195,7 +195,7 @@ def effects_of(name, raw, cores, loose):
     built = []
     for config in HEXA.get("effect", {}).get(name, []) + [config for config in HEXA.get("effect", {}).get("공용", [])
                                                          if config["core"] in {core["name"] for core in cores}]:  # 공용 = 직업군 공용 코어
-        known = {0: float(config["zero"])}
+        known = {0: float(config["zero"])} | {int(level): float(value) for level, value in config.get("known", {}).items()}  # known = 문구를 못 모은 레벨의 값
         for level, text in (raw.get(config["text"]) or {}).items():
             if level <= MAX_LEVEL and (found := re.search(config["pattern"], text)):
                 known[level] = float(found[1])
@@ -204,8 +204,13 @@ def effects_of(name, raw, cores, loose):
             print(f"   효과 뺌: {config['core']} ({config['pattern']}) · 30레벨 값 {'있음' if MAX_LEVEL in known else '없음'} · 없는 대상 {missing}")
             continue
         values = fill(known)
-        uptime = config["uptime"].get(name, config["uptime"]["default"]) if isinstance(config["uptime"], dict) else config["uptime"]  # 직업별 실측이 있는 공용 효과
-        built.append({key: config[key] for key in ("core", "text", "pattern", "base", "targets", "stat") if key in config} | {"uptime": uptime, "values": values})
+        if isinstance(config["targets"], dict):  # 대상마다 uptime 이 다른 효과 (복사형 버프의 복사율): 대상 하나에 효과 하나로 풉니다
+            rates = [([target], rate) for target, rate in config["targets"].items()]
+        else:
+            uptime = config["uptime"].get(name, config["uptime"]["default"]) if isinstance(config["uptime"], dict) else config["uptime"]  # 직업별 실측이 있는 공용 효과
+            rates = [(config["targets"], uptime)]
+        built += [{key: config[key] for key in ("core", "text", "pattern", "base", "targets", "stat") if key in config} | {"targets": targets, "uptime": uptime, "values": values}
+                  for targets, uptime in rates]
         print(f"   효과: {config['core']} → {config['targets'] if config['targets'] == '*' else len(config['targets'])} · 값 {values[0]:g}(0레벨) → {values[-1]:g}(30레벨)"
               f" · 문구로 읽은 레벨 {len(known) - 1}개 (없는 레벨 {[level for level in range(1, MAX_LEVEL + 1) if level not in known]})")
     return built

@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import json
 import tempfile
 import unittest
@@ -137,6 +139,14 @@ class HexaPlanTests(unittest.TestCase):
                 Path(root, folder, f"{name}.json").write_text(json.dumps(item), encoding="utf-8")
             records, texts, _, _ = build.load([Path(root, "a"), Path(root, "b")], ["시험"])
         self.assertEqual((len(records["시험"]), dict(texts["시험"]["s VI"])), (3, {30: 200.0}))  # 10월의 29레벨 문구(패치 전)도 버립니다
+
+        # effects_of: targets 가 표면 대상마다 그 숫자가 uptime 인 효과로 풀고, known 은 문구가 없는 레벨의 값입니다 (복사형 버프)
+        config = {"core": "B", "text": "b 강화", "pattern": r"(\d+)%로 반영", "zero": 40, "known": {"1": 61}, "base": 100, "targets": {"x": 0.5, "y": 1.0}}
+        cores = [{"name": "B", "skills": [{"name": "x"}, {"name": "y"}]}]
+        with patch.dict(build.HEXA, {"effect": {"시험": [config]}}), contextlib.redirect_stdout(io.StringIO()):  # 빌드 로그는 버립니다
+            effects = build.effects_of("시험", {"b 강화": {30: "90%로 반영"}}, cores, set())
+        self.assertEqual([(effect["targets"], effect["uptime"], effect["values"][:2], effect["values"][30]) for effect in effects],
+                         [(["x"], 0.5, [40.0, 61.0], 90.0), (["y"], 1.0, [40.0, 61.0], 90.0)])
 
 
 if __name__ == "__main__":
