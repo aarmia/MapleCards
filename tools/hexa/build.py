@@ -189,9 +189,9 @@ def passives_of(raw, cores, find):
     return built, loose
 
 
-def effects_of(name, raw, cores):
-    """hexa.toml 의 효과 설정에 문구에서 읽은 레벨별 값을 붙입니다. 30레벨 값을 못 읽은 효과는 뺍니다."""
-    names = {skill["name"] for core in cores for skill in core["skills"]}
+def effects_of(name, raw, cores, loose):
+    """hexa.toml 의 효과 설정에 문구에서 읽은 레벨별 값을 붙입니다. 30레벨 값을 못 읽은 효과는 뺍니다. loose = 연결 스킬이 아니지만 딜이 있는 대상(통계 이름)"""
+    names = {skill["name"] for core in cores for skill in core["skills"]} | loose
     built = []
     for config in HEXA.get("effect", {}).get(name, []):
         known = {0: float(config["zero"])}
@@ -258,9 +258,11 @@ def build(name, records, bank, raw, alias):
     print(f"   문구를 못 읽은 연결 스킬(딜 있음): {unread}")
     print(f"   직선에서 2% 넘게 벗어난 스킬: {crooked or '없음'} · 0레벨 값을 1레벨 값으로 둔 스킬: {capped or '없음'}")
     passives, loose = passives_of(raw, cores, find)
+    linked = {skill["name"] for core in cores for skill in core["skills"]}
+    loose |= {target for config in HEXA.get("effect", {}).get(name, []) if config["targets"] != "*" for target in config["targets"]} - linked  # 예: 아크 다가오는 죽음
     shares = {stat: round(statistics.median(sum(row["damage"] for row in record["result"]["skill_statistic"] if row["skill_name"] == stat)
                                             / record["result"]["total_damage"] for record in top) / scale, 5) for stat in sorted(loose)}
-    data["effects"] = effects_of(name, raw, cores) + [effect for effect in passives if shares.get(effect["targets"][0], 1)]
+    data["effects"] = effects_of(name, raw, cores, {stat for stat, share in shares.items() if share}) + [effect for effect in passives if shares.get(effect["targets"][0], 1)]
     if any(shares.values()):
         data["loose"] = {stat: share for stat, share in shares.items() if share}
         print(f"   연결 스킬이 아닌 효과 대상: {data['loose']}")
