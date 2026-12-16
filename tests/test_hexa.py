@@ -12,16 +12,15 @@ LEVELS = {"character_hexa_core_equipment": [{"hexa_core_name": "M", "hexa_core_l
 
 
 class HexaPlanTests(unittest.TestCase):
-    def test_cores_are_ranked_by_gain_per_fragment(self):
+    def test_order_picks_the_best_gain_per_fragment_step_by_step(self):
         with patch.object(hexa, "HEXA_CLASSES", CLASSES):
             result = hexa.plan("시험", LEVELS, {"character_skill": []})
         # 현재 딜 = 0.3 + 0.5 × 190/390 + 0.2 × 119/160
         self.assertEqual(result["multiplier"], 0.6923)
-        first, second = result["cores"]
-        # M 10→11: 0.5 × 10/390 ÷ 0.6923 = 1.852%, 조각 40개. 10→20(조각 715개)보다 조각당 효율이 높습니다.
-        self.assertEqual((first["core"], first["to"], first["fragments"], first["erda"], first["gain"]), ("M", 11, 40, 2, 1.852))
-        # E 9→10: 최종 데미지 19% → 25%
-        self.assertEqual((second["core"], second["to"], second["fragments"], second["erda"], second["gain"]), ("E", 10, 150, 8, 1.083))
+        # M 이 매번 조각당 효율이 가장 높아 잇달아 뽑히고 한 줄로 합쳐집니다: 0.5 × 200/390 ÷ 0.6923 = 37.035%
+        # 그 뒤 E 9→30 은 M 을 다 올린 상태 기준: 0.2 × 41/160 ÷ (0.6923 + 0.2564) = 5.402%
+        self.assertEqual([(row["core"], row["level"], row["to"], row["fragments"], row["erda"], row["gain"]) for row in result["cores"]],
+                         [("M", 10, 30, 1910, 65, 37.035), ("E", 9, 30, 3020, 104, 5.402)])
         # 시험 화면의 코어별 표: 딜 비중 50%, 30레벨 대비 190/390
         self.assertEqual(result["table"][0], {"core": "M", "type": "마스터리 코어", "level": 10, "share": 50.0, "now": 48.7})
 
@@ -32,8 +31,11 @@ class HexaPlanTests(unittest.TestCase):
             self.assertEqual(hexa.plan("없는 직업", LEVELS, {}), {"supported": False})
             self.assertIsNone(hexa.plan("시험", None, None))
             self.assertIsNone(hexa.plan("시험", {"character_hexa_core_equipment": []}, {}))  # 6차 전직 전
-        # 0.5 × (215 − 200)/390 ÷ (0.3 + 0.5 × 200/390 + 0.2 × 119/160) = 2.727%
-        self.assertEqual((result["cores"][0]["gain"], result["cores"][0]["icon"], result["cores"][1]["icon"]), (2.727, "m.png", None))
+        # 본인 문구의 현재 값 200: 딜 = 0.3 + 0.5 × 200/390 + 0.2 × 119/160. 다음 레벨은 문구의 215
+        self.assertEqual((result["multiplier"], hexa.skill_ratio(CLASSES["classes"]["시험"]["cores"][0]["skills"][0], 10, skill)(11)), (0.7052, 215 / 390))
+        # 레벨당 오르는 폭이 9.5로 줄어, M 29→30(조각 250개)이 E 9→10(조각 150개)보다 밀렸다가 그 뒤에 다시 나옵니다
+        self.assertEqual([(row["core"], row["level"], row["to"], row["icon"]) for row in result["cores"]],
+                         [("M", 10, 29, "m.png"), ("E", 9, 10, None), ("M", 29, 30, "m.png"), ("E", 10, 30, None)])
 
     def test_skill_unlocked_at_30_counts_only_there(self):
         classes = {"built": "2026-12-16", "classes": {"시험": {"records": 12, "periods": [6], "third": None, "cores": [
@@ -57,10 +59,11 @@ class HexaPlanTests(unittest.TestCase):
                                                     {"hexa_core_name": "판테온 VI", "hexa_core_level": 30}]}
         with patch.object(hexa, "HEXA_CLASSES", classes):
             result = hexa.plan("시험", levels, {"character_skill": []})
-            own = hexa.plan("시험", levels, {"character_skill": [{"skill_name": "b 강화", "skill_level": 10, "skill_effect": "m 의 최종 데미지 10%", "skill_effect_next": "m 의 최종 데미지 13%"}]})
-        # 현재 딜 = 0.5 + 0.5 × 110/130 = 0.9231. B 10→11: 0.5 × 1/130 ÷ 0.9231 = 0.417%, 조각 60개
-        self.assertEqual((result["multiplier"], [(row["core"], row["to"], row["gain"], row["fragments"]) for row in result["cores"]]), (0.9231, [("B", 11, 0.417, 60)]))
-        self.assertEqual(own["cores"][0]["gain"], 1.25)  # 본인 문구의 다음 레벨 값 13%: 0.5 × 3/130 ÷ 0.9231
+        own = {"skill_name": "b 강화", "skill_level": 10, "skill_effect": "m 의 최종 데미지 10%", "skill_effect_next": "m 의 최종 데미지 13%"}
+        # 현재 딜 = 0.5 + 0.5 × 110/130 = 0.9231. B 10→30 이면 1 이 됩니다: 8.333%, 조각 2870개
+        self.assertEqual((result["multiplier"], [(row["core"], row["to"], row["gain"], row["fragments"]) for row in result["cores"]]), (0.9231, [("B", 30, 8.333, 2870)]))
+        # 본인 문구의 다음 레벨 값 13% 를 표(11%)보다 먼저 씁니다
+        self.assertEqual(hexa.effect_scale(classes["classes"]["시험"]["effects"][0], 10, own)(11), 113 / 130)
         # 솔 야누스·솔 헤카테가 아닌 공용 코어는 직업군 공용 코어 비용표 (0→1 조각 90개)
         self.assertEqual(hexa.HEXA["cost"][hexa.cost_kind({"type": "공용 코어", "name": "판테온 VI"}, None)]["fragments"][0], 90)
 
@@ -75,8 +78,9 @@ class HexaPlanTests(unittest.TestCase):
         levels = {"character_hexa_core_equipment": [{"hexa_core_name": "M", "hexa_core_level": 10}, {"hexa_core_name": "P", "hexa_core_level": 29}]}
         with patch.object(hexa, "HEXA_CLASSES", classes):
             result = hexa.plan("시험", levels, {"character_skill": []})
-        # 현재 딜 = 0.3 + 0.2 × 258/260 + 0.5 × (190/390 + 0.5)/1.5 = 0.8275. P 29→30: 0.2 × 2/260 ÷ 0.8275 = 0.186%
-        self.assertEqual((result["multiplier"], {row["core"]: (row["to"], row["gain"]) for row in result["cores"]}["P"]), (0.8275, (30, 0.186)))
+        # 현재 딜 = 0.3 + 0.2 × 258/260 + 0.5 × (190/390 + 0.5)/1.5 = 0.8275. M 10→30: 0.1709 ÷ 0.8275 = 20.657%
+        # P 29→30 은 그 뒤: 0.2 × 2/260 ÷ (0.8275 + 0.1709) = 0.154%
+        self.assertEqual((result["multiplier"], [(row["core"], row["to"], row["gain"]) for row in result["cores"]]), (0.8275, [("M", 30, 20.657), ("P", 30, 0.154)]))
 
 
 if __name__ == "__main__":
