@@ -2,13 +2,13 @@
    "이 조각이면 코어마다 몇 레벨까지"를 코어당 한 칸으로 보여 줍니다. 순서는 앞에서부터 쓰는 것이라 예산만큼 자르면 그대로 답이 됩니다.
    조각은 100개 단위로 올리고 내립니다 (직접 적으면 1개 단위도 됩니다).
    코어 칸을 누르면 그 코어의 딜 비중과 현재 수치가 아래로 펼쳐집니다 (예전의 '코어별 현재 상태' 표) #}
-        <!-- picks: 순서를 강화 한 번씩으로 푼 것. 줄(row)의 points 한 칸 = [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀 증가(%)] -->
+        <!-- picks: 순서를 한 레벨씩으로 푼 것. 줄(row)의 levels 한 칸 = [도달 레벨, 누적 조각, 누적 솔 에르다, 누적 최종뎀 증가(%)] -->
         <div class="ui-card p-4 md:p-5 text-sm" x-show="report?.hexa?.supported"
              x-data="{
                 open: null,  // 펼친 코어의 이름 (한 번에 하나)
                 budget: null,  // 직접 넣기 전에는 목록 화면의 '다음 5개'를 올릴 만큼 (100개 단위로 올림)
                 get limit() { const rows = this.report?.hexa?.cores || []; return this.budget ?? Math.ceil(((rows[4] || rows.at(-1))?.fragments_total || 0) / 100) * 100; },
-                get picks() { return (this.report?.hexa?.cores || []).flatMap(row => row.points.map(point => ({ core: row.core, to: point[0], fragments: point[1], erda: point[2], gain: point[3] }))); },
+                get picks() { return (this.report?.hexa?.cores || []).flatMap(row => row.levels.map(point => ({ core: row.core, to: point[0], fragments: point[1], erda: point[2], gain: point[3] }))); },
                 get done() { return this.picks.filter(pick => pick.fragments <= this.limit); },
                 // 코어 유형별 줄 배경색. 적힌 순서(스킬 · 마스터리 · 강화 · 공용)가 곧 목록의 출력 순서입니다
                 tone: { '스킬 코어': 'bg-purple-100', '마스터리 코어': 'bg-pink-100', '강화 코어': 'bg-sky-100', '공용 코어': 'bg-neutral-100' },
