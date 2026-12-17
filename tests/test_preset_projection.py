@@ -12,6 +12,7 @@ class PresetProjectionTests(unittest.TestCase):
                 "additional_potential_option_1": "캐릭터 기준 9레벨 당 LUK +2",
                 "additional_potential_option_2": "올스탯 +5"}
         self.assertEqual(flat_potential([item], "LUK", 298), 91)
+        self.assertEqual(flat_potential([{**item, "additional_potential_option_1": "캐릭터 기준 9레벨 당 LUK +2 (최대 300레벨)"}], "LUK", 298), 91)
         delta = flat_delta([{"item_total_option": {"luk": "80"}}], [item], "luk", "LUK", 298)
         self.assertEqual(delta["total"], 111)
 

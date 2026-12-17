@@ -11,7 +11,18 @@ from app.scoring_config import CLASSES, POTENTIAL, SCORING
 
 _PCT_STAT = re.compile(r"^(STR|DEX|INT|LUK|올스탯|최대 HP) \+(\d+)%$")
 _FLAT_STAT = re.compile(r"^(STR|DEX|INT|LUK|올스탯|최대 HP) \+(\d+)$")
-_LEVEL_STAT = re.compile(r"(\d+)레벨 당 (STR|DEX|INT|LUK) \+(\d+)$")
+_LEVEL_STAT = re.compile(r"(\d+)레벨 당 (STR|DEX|INT|LUK) \+(\d+)(?: \(최대 (\d+)레벨\))?$")
+
+
+def level_stat(line: str, level: int) -> tuple[str, int, int, int] | None:
+    """'캐릭터 기준 9레벨 당 STR +2 (최대 300레벨)' → (STR, 고정 스탯 합, 간격, 줄 값). 그런 줄이 아니면 None.
+    넥슨 API 가 뒤에 '(최대 N레벨)' 을 붙이기 시작했습니다(2026-12 확인). 있으면 그 레벨까지만 셉니다."""
+    match = _LEVEL_STAT.search(line)
+    if not match or int(match[1]) <= 0:
+        return None
+    if match[4]:
+        level = min(level, int(match[4]))
+    return match[2], int(match[3]) * (level // int(match[1])), int(match[1]), int(match[3])
 _FLAT_ATTACK = re.compile(r"^(공격력|마력) \+(\d+)$")
 _CRIT_DAMAGE = re.compile(r"^크리티컬 데미지 \+(\d+)%$")
 _CRIT_RATE = re.compile(r"^크리티컬 확률 \+(\d+)%$")
@@ -295,14 +306,12 @@ def convert_line(option: str, context: StatContext, char_level: int) -> tuple[fl
         # 제논의 고정 개별 스탯은 세 스탯 합에 그대로 더해지므로 나누지 않습니다.
         return value * per_flat, f"고정 주스탯 × {per_flat:.3g}"
 
-    match = _LEVEL_STAT.search(option)
-    if match:
-        interval, stat, value = int(match.group(1)), match.group(2), float(match.group(3))
+    per_level = level_stat(option, char_level if char_level > 0 else POTENTIAL.reference.level)
+    if per_level:
+        stat, flat_total, interval, value = per_level
         role = _stat_role(stat, context)
-        if role is None or interval <= 0:
+        if role is None:
             return None
-        level = char_level if char_level > 0 else POTENTIAL.reference.level
-        flat_total = value * (level // interval)
         per_flat = context.pct_per_flat
         if role == "sub":
             return flat_total * flat_ratio * per_flat, f"{interval}레벨당 {value:g} → 고정 부스탯 {flat_total:g} × {flat_ratio:.4g} × {per_flat:.3g}"

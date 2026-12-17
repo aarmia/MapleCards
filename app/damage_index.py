@@ -7,6 +7,7 @@ import math
 import re
 from functools import lru_cache
 
+from app.potential import level_stat
 from app.scoring_config import POTENTIAL
 
 
@@ -22,10 +23,9 @@ def boss_index(context, damage=0, boss=0, remaining_defense=0, defense=None):
 @lru_cache(maxsize=4096)  # 스펙업 추천이 같은 줄을 진단 1건에 수만 번 읽습니다. 줄 종류는 수백 개라 한 번만 해석합니다
 def _line_option(line, level):
     """잠재·소울 한 줄 → (키, 값). 환산하지 않는 줄은 None"""
-    match = re.search(r"(\d+)레벨 당 (STR|DEX|INT|LUK) \+(\d+)$", line)
-    if match:
-        interval, stat, value = match.groups()
-        return (stat.lower(), int(value) * (level // int(interval))) if int(interval) > 0 else None
+    per_level = level_stat(line, level)
+    if per_level:
+        return per_level[0].lower(), per_level[1]
     match = re.fullmatch(r"(STR|DEX|INT|LUK|올스탯|공격력|마력|크리티컬 데미지|크리티컬 확률) \+(\d+(?:\.\d+)?)(%?)", line)
     if not match:
         cooldown = re.search(r"재사용 대기시간 -(\d+)초", line)
