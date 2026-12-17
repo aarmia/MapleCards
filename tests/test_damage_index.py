@@ -36,6 +36,9 @@ class DamageIndexTests(unittest.TestCase):
 
     def test_level_option_and_crit_rate_loss(self):
         self.assertEqual(line_options(['캐릭터 기준 9레벨 당 LUK +2'], 298), {'luk': 66})
+        # 넥슨 API 가 붙이기 시작한 '(최대 N레벨)' 꼬리: 같은 줄로 읽고, 그 레벨까지만 셉니다
+        self.assertEqual(line_options(['캐릭터 기준 9레벨 당 LUK +2 (최대 300레벨)'], 298), {'luk': 66})
+        self.assertEqual(line_options(['캐릭터 기준 9레벨 당 LUK +2 (최대 200레벨)'], 298), {'luk': 44})
         model = ReplacementModel(replace(self.c, crit_rate=100))
         self.assertLess(model.gain({'rate': 10}, {}), 0)
         self.assertAlmostEqual(model.gain({}, {'rate': 10}), 0)

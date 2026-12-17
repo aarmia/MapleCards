@@ -52,6 +52,8 @@ class PotentialOptionTests(unittest.TestCase):
         self.assertAlmostEqual(convert_line(option, new, 298)[0], 66 * 100 * 9.38 / new.base_stat_effective, places=2)
         self.assertLess(convert_line(option, new, 298)[0], convert_line(option, old, 298)[0])
         self.assertEqual(convert_line(option, new, 298)[0], convert_line("LUK +66", new, 298)[0])
+        # 넥슨 API 가 붙이기 시작한 '(최대 300레벨)' 꼬리가 있어도 같은 줄입니다
+        self.assertEqual(convert_line(option + " (최대 300레벨)", new, 298), convert_line(option, new, 298))
 
     def test_common_formula_runs_for_all_configured_classes(self):
         classes = [name for names in CLASSES.main_stat.raw.values() for name in names]

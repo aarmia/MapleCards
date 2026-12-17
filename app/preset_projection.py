@@ -3,6 +3,7 @@ import re
 from dataclasses import replace
 
 from app.calculator import get_potential_options
+from app.potential import level_stat
 from app.set_projection import active_items, analyze_sets, apply_sets, sum_subs
 
 
@@ -16,9 +17,9 @@ def flat_potential(items, label, level):
             match = re.fullmatch(r"(STR|DEX|INT|LUK|올스탯|공격력|마력) \+(\d+)", line)
             if match and (match[1] == label or match[1] == "올스탯" and label in ("STR", "DEX", "INT", "LUK")):
                 total += int(match[2])
-            match = re.search(r"(\d+)레벨 당 (STR|DEX|INT|LUK) \+(\d+)$", line)
-            if match and match[2] == label and int(match[1]) > 0 and level > 0:
-                total += (level // int(match[1])) * int(match[3])
+            per_level = level_stat(line, level)
+            if per_level and per_level[0] == label and level > 0:
+                total += per_level[1]
     return total
 
 
